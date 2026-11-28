@@ -15,9 +15,11 @@ internal final class SettingsWindowController: NSObject {
         self.panes = panes
         self.application = application
         self.notifications = notifications
-        let tabs = NSTabViewController()
+        let tabs = SettingsTabViewController()
         tabs.tabStyle = .toolbar
         for pane in panes {
+            // The pane title becomes the window title while its tab is selected.
+            pane.title = pane.paneTitle
             let item = NSTabViewItem(viewController: pane)
             item.label = pane.paneTitle
             item.image = NSImage(systemSymbolName: pane.paneSymbolName, accessibilityDescription: pane.paneTitle)
@@ -27,6 +29,9 @@ internal final class SettingsWindowController: NSObject {
         self.window.styleMask = [.titled, .closable]
         self.window.isReleasedWhenClosed = false
         super.init()
+        if let firstPane = panes.first {
+            tabs.fitWindow(to: firstPane)
+        }
         self.window.center()
         self.activationObserver = notifications.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: nil) {
             [weak self] _ in

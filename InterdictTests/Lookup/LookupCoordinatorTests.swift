@@ -4,10 +4,10 @@ import Testing
 
 @MainActor
 struct LookupCoordinatorTests {
-    static let senses = ProviderOutcome.senses([Sense(label: "finance", translation: "Rendite", explanation: "Ertrag")], uncertain: false)
+    static let senses = ProviderOutcome.senses([Sense(label: "finance", translation: "Rendite", explanation: "Ertrag")], reliability: 90)
 
     @Test func combinedLookupSendsOneQueryAndFillsOneSection() async {
-        let claude = StubProvider(id: .claude, capabilities: .everything, result: .success(Self.senses))
+        let claude = StubProvider(id: .claude, result: .success(Self.senses))
         let coordinator = LookupCoordinator(registry: ProviderRegistry(providers: [claude]))
         var states: [LookupState] = []
         coordinator.onChange = { states.append($0) }
@@ -15,43 +15,23 @@ struct LookupCoordinatorTests {
         await coordinator.start(.testing()).value
 
         #expect(claude.queries.count == 1)
-        #expect(states.first?.sections == [LookupSection(kind: .combined, provider: .claude, state: .loading)])
-        #expect(coordinator.state?.sections == [LookupSection(kind: .combined, provider: .claude, state: .loaded(Self.senses))])
+        #expect(states.first?.sections == [LookupSection(provider: .claude, state: .loading)])
+        #expect(coordinator.state?.sections == [LookupSection(provider: .claude, state: .loaded(Self.senses))])
     }
 
-    @Test func oneFailingSectionLeavesTheOtherToFinish() async {
-        let claude = StubProvider(id: .claude, capabilities: .everything, result: .failure(.rejectedAPIKey))
-        let dictionary = StubProvider(id: .macOSDictionary, capabilities: .definitionsOnly, result: .success(.entry("yield: produce")))
-        let coordinator = LookupCoordinator(registry: ProviderRegistry(providers: [claude, dictionary]))
+    @Test func failureFillsTheSection() async {
+        let openAI = StubProvider(id: .openAI, result: .failure(.rejectedAPIKey))
+        let coordinator = LookupCoordinator(registry: ProviderRegistry(providers: [openAI]))
 
-        await coordinator.start(.testing(definition: .macOSDictionary)).value
+        await coordinator.start(.testing(model: ModelChoice(provider: .openAI, model: "gpt-test"))).value
 
-        #expect(
-            coordinator.state?.sections == [
-                LookupSection(kind: .translation, provider: .claude, state: .failed(.rejectedAPIKey)),
-                LookupSection(kind: .definition, provider: .macOSDictionary, state: .loaded(.entry("yield: produce")))
-            ])
-    }
-
-    @Test func sectionsFinishIndependently() async {
-        let claude = GatedProvider(id: .claude, capabilities: .everything, outcome: Self.senses)
-        let dictionary = StubProvider(id: .macOSDictionary, capabilities: .definitionsOnly, result: .success(.noMatch))
-        let coordinator = LookupCoordinator(registry: ProviderRegistry(providers: [claude, dictionary]))
-        var states: [LookupState] = []
-        coordinator.onChange = { states.append($0) }
-
-        let task = coordinator.start(.testing(definition: .macOSDictionary))
-        claude.open()
-        await task.value
-
-        #expect(states.count == 3)
-        #expect(states.last?.sections.map(\.state) == [.loaded(Self.senses), .loaded(.noMatch)])
+        #expect(coordinator.state?.sections == [LookupSection(provider: .openAI, state: .failed(.rejectedAPIKey))])
     }
 
     @Test func lateResultOfASupersededLookupIsDropped() async {
-        let slow = GatedProvider(id: .claude, capabilities: .everything, outcome: Self.senses)
-        let fast = StubProvider(id: .claude, capabilities: .everything, result: .success(.noMatch))
-        let router = TextRoutingProvider(id: .claude, capabilities: .everything, routes: ["yield": slow, "bond": fast])
+        let slow = GatedProvider(id: .claude, outcome: Self.senses)
+        let fast = StubProvider(id: .claude, result: .success(.noMatch))
+        let router = TextRoutingProvider(id: .claude, routes: ["yield": slow, "bond": fast])
         let coordinator = LookupCoordinator(registry: ProviderRegistry(providers: [router]))
         var states: [LookupState] = []
         coordinator.onChange = { states.append($0) }
@@ -67,7 +47,7 @@ struct LookupCoordinatorTests {
     }
 
     @Test func cancelDropsPendingResults() async {
-        let claude = GatedProvider(id: .claude, capabilities: .everything, outcome: Self.senses)
+        let claude = GatedProvider(id: .claude, outcome: Self.senses)
         let coordinator = LookupCoordinator(registry: ProviderRegistry(providers: [claude]))
         var changes = 0
         coordinator.onChange = { _ in changes += 1 }

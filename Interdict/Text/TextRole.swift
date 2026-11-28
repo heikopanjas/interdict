@@ -8,8 +8,6 @@ internal enum TextRole: CaseIterable, Sendable {
     case senseNumber
     case translation
     case explanation
-    /// A macOS Dictionary entry.
-    case dictionaryEntry
     /// Loading, no match, hints, and errors.
     case status
     /// Try Again and Open Settings links in status lines.

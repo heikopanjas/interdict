@@ -11,7 +11,7 @@ struct ClaudeLookupTests {
 
     func useClaude(replies: [HTTPClientStub.Reply]) -> HTTPClientStub {
         let http = HTTPClientStub(replies: replies)
-        self.test.providers = [ClaudeProvider(keychain: self.test.keychain, http: http, configuration: .standard)]
+        self.test.providers = [APIProvider(api: ClaudeAPI(configuration: .standard), keychain: self.test.keychain, http: http)]
         return http
     }
 
@@ -44,7 +44,7 @@ struct ClaudeLookupTests {
         #expect(delegate.settingsWindow.window.isVisible == true)
         #expect(
             (delegate.settingsWindow.window.contentViewController as? NSTabViewController)?.tabViewItems.map(\.label) == [
-                "General", "Lookup", "Claude"
+                "General", "Lookup", "API Keys"
             ])
     }
 

@@ -12,8 +12,8 @@ internal struct ResultsFormatter {
         let text = NSMutableAttributedString()
         let textKind = TextKind(classifying: state.request.input.text)
         // The input view already shows the looked-up text, so the results start with the first block.
-        for index in Self.displayOrder(of: state.sections, textKind: textKind) {
-            self.appendSection(state.sections[index], index: index, request: state.request, textKind: textKind, to: text)
+        for (index, section) in state.sections.enumerated() {
+            self.appendSection(section, index: index, request: state.request, textKind: textKind, to: text)
         }
         return text
     }
@@ -26,35 +26,12 @@ internal struct ResultsFormatter {
         switch outcome {
             case .senses(let senses, _):
                 return Self.texts(of: senses, part: part).joined(separator: "\n")
-            case .entry(let entry):
-                return entry
             case .noMatch:
                 return ""
         }
     }
 
-    /// Passages show their summary before their translation. Terms show their translation first.
-    internal static func displayOrder(of sections: [LookupSection], textKind: TextKind) -> [Int] {
-        let indices = Array(sections.indices)
-        if textKind == .term {
-            return indices
-        }
-        return indices.filter { sections[$0].kind != .translation } + indices.filter { sections[$0].kind == .translation }
-    }
-
-    /// The title of a whole section, shown while it loads, fails, or has no senses.
-    internal static func title(for section: LookupSection, textKind: TextKind) -> String {
-        switch section.kind {
-            case .combined:
-                return Self.title(for: .all, textKind: textKind)
-            case .translation:
-                return Self.title(for: .translations, textKind: textKind)
-            case .definition:
-                return (section.provider == .macOSDictionary) ? String(localized: "Definition") : Self.title(for: .definitions, textKind: textKind)
-        }
-    }
-
-    /// The title of one block. Claude defines terms and summarizes passages.
+    /// The title of one block. The model defines terms and summarizes passages.
     internal static func title(for part: SectionPart, textKind: TextKind) -> String {
         switch part {
             case .all:
@@ -87,49 +64,42 @@ internal struct ResultsFormatter {
     private func appendSection(
         _ section: LookupSection, index: Int, request: LookupRequest, textKind: TextKind, to text: NSMutableAttributedString
     ) -> Void {
-        if case .loaded(.senses(let senses, let uncertain)) = section.state {
+        if case .loaded(.senses(let senses, let reliability)) = section.state {
             if senses.isEmpty == false {
-                self.appendSenses(senses, uncertain: uncertain, section: section, index: index, request: request, textKind: textKind, to: text)
+                self.appendSenses(senses, reliability: reliability, section: section, index: index, request: request, textKind: textKind, to: text)
                 return
             }
         }
         let copy: ResultsAction? = (self.plainText(of: section, part: .all).isEmpty == true) ? nil : .copy(section: index, part: .all)
-        self.appendLabel(Self.title(for: section, textKind: textKind), copy: copy, to: text)
+        self.appendLabel(Self.title(for: .all, textKind: textKind), copy: copy, to: text)
         switch section.state {
             case .loading:
                 self.appendStatus(String(localized: "Looking up…"), action: nil, to: text)
             case .failed(let error):
-                self.appendStatus(LookupErrorPresentation.message(for: error), action: LookupErrorPresentation.action(for: error), to: text)
-            case .loaded(let outcome):
-                self.appendOutcome(outcome, to: text)
-        }
-    }
-
-    private func appendOutcome(_ outcome: ProviderOutcome, to text: NSMutableAttributedString) -> Void {
-        switch outcome {
-            case .entry(let entry):
-                text.appendParagraph([TextRun(text: entry, attributes: self.typography.attributes(for: .dictionaryEntry))])
-            case .noMatch:
-                self.appendStatus(String(localized: "No match."), action: nil, to: text)
-            case .senses:
+                self.appendStatus(
+                    LookupErrorPresentation.message(for: error, provider: section.provider), action: LookupErrorPresentation.action(for: error),
+                    to: text)
+            case .loaded:
+                // Answers with senses return above, so a loaded section here found nothing.
                 self.appendStatus(String(localized: "No match."), action: nil, to: text)
         }
     }
 
     /// Terms group each translation with its definition under one label. Passages show labelled blocks.
     private func appendSenses(
-        _ senses: [Sense], uncertain: Bool, section: LookupSection, index: Int, request: LookupRequest, textKind: TextKind,
+        _ senses: [Sense], reliability: Int, section: LookupSection, index: Int, request: LookupRequest, textKind: TextKind,
         to text: NSMutableAttributedString
     ) -> Void {
         switch textKind {
             case .term:
-                self.appendLabel(Self.title(for: section, textKind: textKind), copy: .copy(section: index, part: .all), to: text)
+                self.appendLabel(Self.title(for: .all, textKind: textKind), copy: .copy(section: index, part: .all), to: text)
                 for (position, sense) in senses.enumerated() {
                     self.appendGroupedSense(sense, number: position + 1, showsLabel: senses.count > 1, request: request, to: text)
                 }
-                self.appendUncertainty(uncertain, to: text)
+                self.appendReliability(reliability, provider: section.provider, to: text)
             case .passage:
-                self.appendBlocks(of: senses, uncertain: uncertain, index: index, request: request, textKind: textKind, to: text)
+                self.appendBlocks(
+                    of: senses, reliability: reliability, provider: section.provider, index: index, request: request, textKind: textKind, to: text)
         }
     }
 
@@ -175,16 +145,23 @@ internal struct ResultsFormatter {
             attributes: self.typography.attributes(for: .explanation, language: request.explanationLanguage, indented: true, spacing: spacing))
     }
 
-    private func appendUncertainty(_ uncertain: Bool, to text: NSMutableAttributedString) -> Void {
-        if uncertain == true {
-            let spacing = ParagraphSpacing(before: Typography.senseSpacing, after: Typography.paragraphSpacing)
-            self.appendStatus(String(localized: "Claude is not sure about this answer."), action: nil, spacing: spacing, to: text)
-        }
+    /// The model's own estimate of how reliable the answer is, below the answer and named as an estimate. It is set like the block
+    /// labels and their Copy links: small tracked capitals.
+    private func appendReliability(_ reliability: Int, provider: ProviderID, to text: NSMutableAttributedString) -> Void {
+        let spacing = ParagraphSpacing(before: Typography.senseSpacing, after: Typography.paragraphSpacing)
+        let title = Self.reliabilityText(reliability, provider: provider).uppercased(with: .current)
+        text.appendParagraph([TextRun(text: title, attributes: self.typography.attributes(for: .sectionLabel, spacing: spacing))])
+    }
+
+    internal static func reliabilityText(_ reliability: Int, provider: ProviderID) -> String {
+        let percent = (Double(reliability) / 100).formatted(.percent)
+        return String(localized: "Reliability \(percent), as estimated by \(provider.displayName)")
     }
 
     /// One labelled block per part: SUMMARY, then TRANSLATION.
     private func appendBlocks(
-        of senses: [Sense], uncertain: Bool, index: Int, request: LookupRequest, textKind: TextKind, to text: NSMutableAttributedString
+        of senses: [Sense], reliability: Int, provider: ProviderID, index: Int, request: LookupRequest, textKind: TextKind,
+        to text: NSMutableAttributedString
     ) -> Void {
         let parts: [SectionPart] = [.definitions, .translations]
         // A passage translation is running text, so it reads in the lighter style of the summary.
@@ -208,7 +185,7 @@ internal struct ResultsFormatter {
                     part: part, role: (part == .translations) ? translationRole : .explanation, request: request, spacing: spacing, to: text)
             }
         }
-        self.appendUncertainty(uncertain, to: text)
+        self.appendReliability(reliability, provider: provider, to: text)
     }
 
     private func appendItem(

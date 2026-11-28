@@ -1,23 +1,20 @@
 import Foundation
 
-/// Identifies a lookup provider in preferences, routing, and source labels.
+/// Identifies a lookup provider in preferences, routing, and messages. Settings list the providers in case order.
 internal enum ProviderID: String, CaseIterable, Sendable {
     case claude
-    case macOSDictionary = "macos-dictionary"
+    case openAI = "openai"
+    case mistral
 
-    /// The providers the user can choose for translations.
-    internal static let translationProviders: [ProviderID] = [.claude]
-
-    /// The providers the user can choose for definitions.
-    internal static let definitionProviders: [ProviderID] = [.claude, .macOSDictionary]
-
-    /// The name shown in Settings.
-    internal var settingsName: String {
+    /// The name used in messages and Settings.
+    internal var displayName: String {
         switch self {
             case .claude:
                 return String(localized: "Claude")
-            case .macOSDictionary:
-                return String(localized: "macOS Dictionary (Local)")
+            case .openAI:
+                return String(localized: "OpenAI")
+            case .mistral:
+                return String(localized: "Mistral")
         }
     }
 }

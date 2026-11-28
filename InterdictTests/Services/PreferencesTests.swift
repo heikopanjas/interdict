@@ -8,8 +8,8 @@ struct PreferencesTests {
     @Test func defaultsApplyToAnEmptyStore() {
         let preferences = Preferences(store: KeyValueStoreDouble())
         #expect(preferences.showsDockIcon == true)
-        #expect(preferences.translationProvider == .claude)
-        #expect(preferences.definitionProvider == .claude)
+        #expect(preferences.termModel == .standard)
+        #expect(preferences.passageModel == .standard)
         #expect(preferences.sourceLanguage == .automatic)
         #expect(preferences.translationLanguage == .german)
         #expect(preferences.explanationLanguage == .german)
@@ -21,8 +21,8 @@ struct PreferencesTests {
         let store = KeyValueStoreDouble()
         let preferences = Preferences(store: store)
         preferences.showsDockIcon = false
-        preferences.translationProvider = .claude
-        preferences.definitionProvider = .macOSDictionary
+        preferences.termModel = ModelChoice(provider: .openAI, model: "gpt-test")
+        preferences.passageModel = ModelChoice(provider: .mistral, model: "mistral:test")
         preferences.sourceLanguage = .german
         preferences.translationLanguage = .english
         preferences.explanationLanguage = .english
@@ -30,8 +30,8 @@ struct PreferencesTests {
         preferences.usesClipboardAsFallback = false
 
         #expect(preferences.showsDockIcon == false)
-        #expect(preferences.translationProvider == .claude)
-        #expect(preferences.definitionProvider == .macOSDictionary)
+        #expect(preferences.termModel == ModelChoice(provider: .openAI, model: "gpt-test"))
+        #expect(preferences.passageModel == ModelChoice(provider: .mistral, model: "mistral:test"))
         #expect(preferences.sourceLanguage == .german)
         #expect(preferences.translationLanguage == .english)
         #expect(preferences.explanationLanguage == .english)
@@ -43,32 +43,34 @@ struct PreferencesTests {
     @Test func unknownValuesFallBackToDefaults() {
         let store = KeyValueStoreDouble(values: [
             Preferences.Key.showsDockIcon.rawValue: "yes",
-            Preferences.Key.definitionProvider.rawValue: "deepl",
+            Preferences.Key.termModel.rawValue: 7,
+            Preferences.Key.passageModel.rawValue: "deepl:model",
             Preferences.Key.sourceLanguage.rawValue: 42,
             Preferences.Key.translationLanguage.rawValue: "fr",
             Preferences.Key.explanationLanguage.rawValue: "auto"
         ])
         let preferences = Preferences(store: store)
         #expect(preferences.showsDockIcon == true)
-        #expect(preferences.definitionProvider == .claude)
+        #expect(preferences.termModel == .standard)
+        #expect(preferences.passageModel == .standard)
         #expect(preferences.sourceLanguage == .automatic)
         #expect(preferences.translationLanguage == .german)
         #expect(preferences.explanationLanguage == .german)
     }
 
-    @Test func providerThatCannotTranslateIsNotATranslationProvider() {
-        let store = KeyValueStoreDouble(values: [Preferences.Key.translationProvider.rawValue: ProviderID.macOSDictionary.rawValue])
-        #expect(Preferences(store: store).translationProvider == .claude)
+    @Test func storedDictionaryChoiceFallsBackToTheStandardModel() {
+        let store = KeyValueStoreDouble(values: [Preferences.Key.termModel.rawValue: "macos-dictionary:"])
+        #expect(Preferences(store: store).termModel == .standard)
     }
 
     @Test func valuesPersistAcrossInstances() {
         let temporary = TemporaryUserDefaults()
         let first = Preferences(store: temporary.defaults)
-        first.definitionProvider = .macOSDictionary
+        first.passageModel = ModelChoice(provider: .openAI, model: "gpt-test")
         first.showsDockIcon = false
 
         let second = Preferences(store: temporary.defaults)
-        #expect(second.definitionProvider == .macOSDictionary)
+        #expect(second.passageModel == ModelChoice(provider: .openAI, model: "gpt-test"))
         #expect(second.showsDockIcon == false)
     }
 }

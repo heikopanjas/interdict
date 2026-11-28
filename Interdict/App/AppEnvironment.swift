@@ -20,19 +20,31 @@ internal struct AppEnvironment {
     internal let copier: any SelectionCopying
     internal let clipboard: any PasteboardAccessing
     internal let accessibility: AccessibilityAPI
-    internal let keychain: KeychainStore
+    /// The keychain item of each model provider's API key, in the order the API Keys tab lists them.
+    internal let apiKeys: [ProviderID: KeychainStore]
+    internal let modelListings: [any ModelListing]
     internal let registry: ProviderRegistry
     internal let typography: Typography
 
     internal static func live() -> AppEnvironment {
         let application = NSApplication.shared
-        let keychain = KeychainStore(api: .live, configuration: .claudeAPIKey)
+        let apiKeys: [ProviderID: KeychainStore] = [
+            .claude: KeychainStore(api: .live, configuration: .claudeAPIKey),
+            .openAI: KeychainStore(api: .live, configuration: .openAIAPIKey),
+            .mistral: KeychainStore(api: .live, configuration: .mistralAPIKey)
+        ]
         // An ephemeral session keeps no cache, cookies, or credentials on disk, so responses never persist.
         let http = URLSession(configuration: .ephemeral)
-        let registry = ProviderRegistry(providers: [
-            ClaudeProvider(keychain: keychain, http: http, configuration: .standard),
-            DictionaryProvider(dictionary: .live)
-        ])
+        let apis: [any ModelAPI] = [
+            ClaudeAPI(configuration: .standard), OpenAIAPI(configuration: .standard), MistralAPI(configuration: .standard)
+        ]
+        var modelProviders: [APIProvider] = []
+        for api in apis {
+            if let keychain = apiKeys[api.providerID] {
+                modelProviders.append(APIProvider(api: api, keychain: keychain, http: http))
+            }
+        }
+        let registry = ProviderRegistry(providers: modelProviders)
         return AppEnvironment(
             preferences: Preferences(store: UserDefaults.standard), application: application, menuHost: application, terminator: application,
             loginItemService: SMAppService.mainApp, loginItemSettings: SMAppService.self, urlOpener: NSWorkspace.shared,
@@ -40,7 +52,7 @@ internal struct AppEnvironment {
             notifications: NotificationCenter.default, appleEvents: NSAppleEventManager.shared(), shortcuts: .live, screens: SystemScreenLocator(),
             selection: AccessibilitySelectionSource(api: .live), copier: SelectionCopier(pasteboard: NSPasteboard.general, keyboard: .live),
             clipboard: NSPasteboard.general,
-            accessibility: .live, keychain: keychain, registry: registry,
+            accessibility: .live, apiKeys: apiKeys, modelListings: modelProviders, registry: registry,
             typography: Typography())
     }
 }

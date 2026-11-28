@@ -18,10 +18,20 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
         let general = GeneralSettingsViewController(
             preferences: environment.preferences, dockIcon: self.dockIcon, loginItem: loginItem, accessibility: self.accessibilityAccess,
             terminator: environment.terminator)
-        let lookup = LookupSettingsViewController(preferences: environment.preferences)
-        let claude = ClaudeSettingsViewController(keychain: environment.keychain)
+        let lookup = LookupSettingsViewController(preferences: environment.preferences, catalog: ModelCatalog(listings: environment.modelListings))
+        var keyRows: [APIKeyRow] = []
+        for provider in ProviderID.allCases {
+            if let keychain = environment.apiKeys[provider] {
+                let row = APIKeyRow(provider: provider, keychain: keychain)
+                row.onChange = { [weak lookup] in
+                    lookup?.reloadModels()
+                }
+                keyRows.append(row)
+            }
+        }
+        let apiKeys = APIKeysViewController(rows: keyRows)
         self.settingsWindow = SettingsWindowController(
-            panes: [general, lookup, claude], application: environment.application, notifications: environment.notifications)
+            panes: [general, lookup, apiKeys], application: environment.application, notifications: environment.notifications)
         self.lookupWindow = LookupWindowController(
             registry: environment.registry, preferences: environment.preferences, typography: environment.typography, screens: environment.screens,
             application: environment.application, pasteboard: environment.pasteboard)

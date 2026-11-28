@@ -5,8 +5,8 @@ import Foundation
 internal final class Preferences {
     internal enum Key: String, CaseIterable {
         case showsDockIcon
-        case translationProvider
-        case definitionProvider
+        case termModel
+        case passageModel
         case sourceLanguage
         case translationLanguage
         case explanationLanguage
@@ -49,27 +49,29 @@ internal final class Preferences {
         }
     }
 
-    internal var translationProvider: ProviderID {
+    /// The model that translates and defines terms, in one request.
+    internal var termModel: ModelChoice {
         get {
-            return self.value(for: .translationProvider, allowed: ProviderID.translationProviders, fallback: .claude)
+            return self.modelChoice(for: .termModel)
         }
         set {
-            self.store.set(newValue.rawValue, forKey: Key.translationProvider.rawValue)
+            self.store.set(newValue.storageValue, forKey: Key.termModel.rawValue)
         }
     }
 
-    internal var definitionProvider: ProviderID {
+    /// The model that summarizes and translates passages, in one request.
+    internal var passageModel: ModelChoice {
         get {
-            return self.value(for: .definitionProvider, allowed: ProviderID.definitionProviders, fallback: .claude)
+            return self.modelChoice(for: .passageModel)
         }
         set {
-            self.store.set(newValue.rawValue, forKey: Key.definitionProvider.rawValue)
+            self.store.set(newValue.storageValue, forKey: Key.passageModel.rawValue)
         }
     }
 
     internal var sourceLanguage: SourceLanguage {
         get {
-            return self.value(for: .sourceLanguage, allowed: SourceLanguage.allCases, fallback: .automatic)
+            return self.value(for: .sourceLanguage, fallback: .automatic)
         }
         set {
             self.store.set(newValue.rawValue, forKey: Key.sourceLanguage.rawValue)
@@ -78,7 +80,7 @@ internal final class Preferences {
 
     internal var translationLanguage: Language {
         get {
-            return self.value(for: .translationLanguage, allowed: Language.allCases, fallback: .german)
+            return self.value(for: .translationLanguage, fallback: .german)
         }
         set {
             self.store.set(newValue.rawValue, forKey: Key.translationLanguage.rawValue)
@@ -87,22 +89,28 @@ internal final class Preferences {
 
     internal var explanationLanguage: Language {
         get {
-            return self.value(for: .explanationLanguage, allowed: Language.allCases, fallback: .german)
+            return self.value(for: .explanationLanguage, fallback: .german)
         }
         set {
             self.store.set(newValue.rawValue, forKey: Key.explanationLanguage.rawValue)
         }
     }
 
-    private func value<Value: RawRepresentable & Equatable>(for key: Key, allowed: [Value], fallback: Value) -> Value
-    where Value.RawValue == String {
+    private func modelChoice(for key: Key) -> ModelChoice {
+        guard let storageValue = self.store.object(forKey: key.rawValue) as? String else {
+            return .standard
+        }
+        guard let choice = ModelChoice(storageValue: storageValue) else {
+            return .standard
+        }
+        return choice
+    }
+
+    private func value<Value: RawRepresentable>(for key: Key, fallback: Value) -> Value where Value.RawValue == String {
         guard let rawValue = self.store.object(forKey: key.rawValue) as? String else {
             return fallback
         }
         guard let value = Value(rawValue: rawValue) else {
-            return fallback
-        }
-        if allowed.contains(value) == false {
             return fallback
         }
         return value

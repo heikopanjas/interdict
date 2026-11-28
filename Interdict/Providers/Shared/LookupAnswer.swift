@@ -1,5 +1,5 @@
-/// Claude's structured answer, as described by `ClaudeSchema`.
-internal struct ClaudeLookupAnswer: Decodable, Sendable {
+/// Claude's structured answer, as described by `AnswerSchema`.
+internal struct LookupAnswer: Decodable, Sendable {
     internal struct AnswerSense: Decodable, Sendable {
         internal let sense: String
         internal let translation: String?
@@ -8,14 +8,11 @@ internal struct ClaudeLookupAnswer: Decodable, Sendable {
 
         /// The definition of a term or the summary of a passage, whichever the answer holds.
         internal var explanation: String? {
-            if let definition = self.definition {
-                return definition
-            }
-            return self.summary
+            return self.definition ?? self.summary
         }
     }
 
     internal let result: String
-    internal let uncertain: Bool
+    internal let reliability: Int
     internal let senses: [AnswerSense]
 }

@@ -1,6 +1,6 @@
 /// The JSON schema of Claude's answer, for structured outputs. Each sense carries only the fields of the requested tasks, named after
 /// what they hold: a term gets a "definition", a passage a "summary". A generic name let Claude put the translation in the wrong field.
-internal enum ClaudeSchema {
+internal enum AnswerSchema {
     internal static func schema(for tasks: Set<LookupTask>, textKind: TextKind) -> JSONValue {
         var senseProperties: [String: JSONValue] = ["sense": Self.stringType]
         var senseRequired: [JSONValue] = [.string("sense")]
@@ -17,10 +17,10 @@ internal enum ClaudeSchema {
         return Self.object(
             properties: [
                 "result": .object(["type": .string("string"), "enum": .array([.string("found"), .string("no_match")])]),
-                "uncertain": .object(["type": .string("boolean")]),
+                "reliability": .object(["type": .string("integer")]),
                 "senses": .object(["type": .string("array"), "items": sense])
             ],
-            required: [.string("result"), .string("uncertain"), .string("senses")])
+            required: [.string("result"), .string("reliability"), .string("senses")])
     }
 
     /// The field that holds the definition of a term or the summary of a passage.

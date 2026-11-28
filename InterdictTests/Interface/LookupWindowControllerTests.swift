@@ -53,7 +53,7 @@ struct LookupWindowControllerTests {
     }
 
     @Test func longTextIsShortenedOnScreenButLookedUpInFull() async throws {
-        let claude = StubProvider(id: .claude, capabilities: .everything, result: .success(.noMatch))
+        let claude = StubProvider(id: .claude, result: .success(.noMatch))
         self.test.providers = [claude]
         let controller = self.test.makeLookupWindow()
         defer { controller.window.close() }
@@ -82,7 +82,7 @@ struct LookupWindowControllerTests {
     }
 
     @Test func returnLooksUpTheTermWithoutContext() async throws {
-        let claude = StubProvider(id: .claude, capabilities: .everything, result: .success(.noMatch))
+        let claude = StubProvider(id: .claude, result: .success(.noMatch))
         self.test.providers = [claude]
         let controller = self.test.makeLookupWindow()
         controller.termView.setText("yield")
@@ -93,7 +93,7 @@ struct LookupWindowControllerTests {
     }
 
     @Test func escapeClosesTheWindowAndCancelsTheLookup() async {
-        let gated = GatedProvider(id: .claude, capabilities: .everything, outcome: .noMatch)
+        let gated = GatedProvider(id: .claude, outcome: .noMatch)
         self.test.providers = [gated]
         let controller = self.test.makeLookupWindow()
         let task = controller.lookUp("yield")
@@ -134,7 +134,7 @@ struct LookupWindowControllerTests {
     }
 
     @Test func retryRunsTheVisibleInputAgain() async {
-        let claude = StubProvider(id: .claude, capabilities: .everything, result: .success(.noMatch))
+        let claude = StubProvider(id: .claude, result: .success(.noMatch))
         self.test.providers = [claude]
         let controller = self.test.makeLookupWindow()
         defer { controller.window.close() }

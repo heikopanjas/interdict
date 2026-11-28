@@ -150,4 +150,19 @@ struct AppDelegateTests {
         delegate.lookupWindow.perform(.openSettings)
         #expect(delegate.settingsWindow.window.isVisible == true)
     }
+
+    @Test func changedKeysReloadTheModelLists() async throws {
+        let listing = CountingModelListing()
+        self.test.modelListings = [listing]
+        let delegate = self.launch(asLoginItem: true)
+        let lookup = try #require(delegate.settingsWindow.panes[1] as? LookupSettingsViewController)
+        let keys = try #require(delegate.settingsWindow.panes[2] as? APIKeysViewController)
+        _ = lookup.view
+        #expect(keys.rows.map(\.provider) == [.claude])
+        keys.rows[0].onChange()
+        for _ in 0 ..< 1_000 where listing.calls < 2 {
+            await Task.yield()
+        }
+        #expect(listing.calls == 2)
+    }
 }

@@ -7,7 +7,7 @@ import Testing
 struct SystemFontProviderTests {
     nonisolated static let sizes: [(TextRole, CGFloat, Bool)] = [
         (.input, 20, true), (.sectionLabel, 10, false), (.senseNumber, 13, false),
-        (.translation, 17, true), (.explanation, 15, true), (.dictionaryEntry, 15, true), (.status, 13, false), (.action, 13, false),
+        (.translation, 17, true), (.explanation, 15, true), (.status, 13, false), (.action, 13, false),
         (.labelAction, 10, false)
     ]
 

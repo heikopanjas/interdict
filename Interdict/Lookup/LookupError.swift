@@ -15,6 +15,8 @@ internal enum LookupError: Error, Equatable, Sendable {
     case unusableResponse
     /// The text is longer than one lookup can translate. Nothing was sent.
     case textTooLong(limit: Int)
-    /// Claude's answer reached the output limit before it was complete.
+    /// The answer reached the output limit before it was complete.
     case answerTooLong
+    /// The provider has no default model and none was chosen.
+    case modelNotSelected
 }

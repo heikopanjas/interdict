@@ -4,6 +4,56 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.15.1, reliability set like labels 23:59)
+
+- the reliability line uses the block label style, the same as the copy links: 10 point semibold, secondary color, tracked, all capitals
+- version bump: 0.15.0 to 0.15.1 (PATCH - typographic adjustment)
+
+### 2026-11-28 (v0.15.0, reliability score 23:55)
+
+- the answer schema replaces the boolean "uncertain" with an integer "reliability" from 0 to 100, required in every answer
+- the prompt defines bands for the score and asks the model not to inflate it; no_match answers report 0
+- the parser clamps the score to 0...100; the results end with "reliability 85%, as estimated by <provider>" on every answer instead of "<provider> is not sure about this answer"
+- the wording names the provider because the score is the model's self-assessment, not a calibrated probability
+- version bump: 0.14.0 to 0.15.0 (MINOR - new answer field and display)
+
+### 2026-11-28 (v0.14.0, provider then model 23:40)
+
+- the term and passage models are chosen in two steps: a provider menu, then a menu of that provider's models; providers without a saved key are disabled
+- model lists show only models that suit interdict's calls: claude by its capabilities (structured outputs and low effort), openai by family with exclusions and without duplicate dated snapshots, mistral as current chat models with one entry per alias group
+- with exactly one saved key, interdict selects that provider for terms and passages once the lists load, also after a key is saved or removed while the tab is hidden
+- a stored model the list no longer offers gives way to the provider's preferred model: its default when listed, else the first listed model
+- launching the app still makes no provider request; the lists load when the lookup tab opens or a key changes
+- version bump: 0.13.1 to 0.14.0 (MINOR - new settings behavior)
+
+### 2026-11-28 (v0.13.1, chunked mistral answers 23:15)
+
+- mistral large 4 failed on a passage with "mistral sent an answer that interdict could not use": the log showed no finish reason, so decoding failed before it
+- mistral's message content is a string or an array of chunks, and reasoning models send a thinking chunk before the text chunk; interdict decoded only strings
+- message content now accepts both shapes and joins the text chunks, skipping thinking and other chunks
+- undecodable openai and mistral responses now log their size, never their content
+- version bump: 0.13.0 to 0.13.1 (PATCH - bug fix)
+
+### 2026-11-28 (v0.13.0, one model per lookup 23:05)
+
+- choosing different providers for translation and definition split a lookup into two requests and broke the grouping of each translation with its definition
+- settings now choose one model for terms (translation and definition) and one for passages (summary and translation); every lookup is a single request to that model
+- removed the macOS Dictionary provider, its dictionary services adapter, ProviderOutcome.entry, SectionKind, and ProviderCapabilities, at the user's request, since the dictionary cannot translate
+- preferences translationModel, definitionModel, and summaryModel became termModel and passageModel; earlier choices reset to claude haiku 5.5 once
+- rationale: the user wants grouped results back and a single provider per text kind
+- version bump: 0.12.0 to 0.13.0 (MINOR - settings and routing changed, a provider removed before 1.0)
+
+### 2026-11-28 (v0.12.0, models per task and two more providers 22:53)
+
+- added openai (responses api) and mistral (chat completions) as providers, each with its own data protection keychain item (accounts openai-api-key and mistral-api-key)
+- every model vendor shares one APIProvider behind a ModelAPI protocol, so prompt, lookup message, answer schema, and answer parsing are shared; ClaudeProvider is gone
+- settings choose a ModelChoice (provider plus model id) for translations, definitions, and summaries. menus list each provider's models from its /v1/models endpoint, grouped by provider, and the dictionary stays a definitions option
+- openai and mistral have no initial model; a lookup without one shows modelNotSelected with a link to settings. claude haiku 5.5 stays the default for every task
+- settings are reorganized into general, lookup, and api keys tabs on a 640-point landscape grid with grouped rows; the claude tab is replaced by one api key row per provider
+- the old translationProvider and definitionProvider preferences are no longer read, so a stored dictionary choice resets to claude once
+- rationale: the user asked for tidier, landscape settings, openai and mistral keys, and a model choice per task
+- version bump: 0.11.5 to 0.12.0 (MINOR - new providers and settings)
+
 ### 2026-11-28 (v0.11.5, profile secret renamed 22:20)
 
 - renamed the profile secret from APPLE_PROVISIONING_PROFILE_BASE64 to MACOS_PROVISIONING_PROFILE_BASE64 in both workflows and the docs, matching the user's gh-profile-secret.sh

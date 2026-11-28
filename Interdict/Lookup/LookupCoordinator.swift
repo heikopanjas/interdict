@@ -1,4 +1,4 @@
-/// Runs lookups: one combined request or two parallel ones, each section updating on its own.
+/// Runs lookups: one request to the chosen model, whose section updates when the answer arrives.
 ///
 /// A new lookup supersedes the previous one. Results that arrive for a superseded or cancelled lookup are dropped.
 @MainActor
@@ -20,8 +20,8 @@ internal final class LookupCoordinator {
         self.task?.cancel()
         self.generation += 1
         let generation = self.generation
-        let jobs = LookupJob.jobs(for: request, registry: self.registry)
-        self.publish(LookupState(request: request, sections: jobs.map { LookupSection(kind: $0.kind, provider: $0.providerID, state: .loading) }))
+        let jobs = [LookupJob.job(for: request, registry: self.registry)]
+        self.publish(LookupState(request: request, sections: jobs.map { LookupSection(provider: $0.providerID, state: .loading) }))
         let task = Task { [weak self] in
             await withTaskGroup(of: (Int, SectionState).self) { group in
                 for (index, job) in jobs.enumerated() {

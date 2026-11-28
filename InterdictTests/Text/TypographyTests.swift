@@ -9,7 +9,7 @@ struct TypographyTests {
 
     @Test(arguments: [
         (TextRole.input, NSColor.labelColor), (.sectionLabel, .secondaryLabelColor),
-        (.senseNumber, .secondaryLabelColor), (.translation, .labelColor), (.explanation, .labelColor), (.dictionaryEntry, .labelColor),
+        (.senseNumber, .secondaryLabelColor), (.translation, .labelColor), (.explanation, .labelColor),
         (.status, .secondaryLabelColor), (.action, .controlAccentColor), (.labelAction, .controlAccentColor)
     ])
     func roleUsesItsSemanticColor(role: TextRole, color: NSColor) {
@@ -34,7 +34,7 @@ struct TypographyTests {
         #expect(self.typography.attributes(for: .explanation, language: language)[Typography.languageAttribute] as? String == language.rawValue)
     }
 
-    @Test(arguments: [TextRole.explanation, .dictionaryEntry])
+    @Test(arguments: [TextRole.explanation])
     func readingTextIsHyphenatedWithOpenLines(role: TextRole) {
         let style = Typography.paragraphStyle(for: role, indented: false, spacing: .regular)
         #expect(style.usesDefaultHyphenation == true)

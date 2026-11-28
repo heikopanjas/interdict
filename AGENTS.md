@@ -19,8 +19,8 @@ Interdict is a native macOS app that translates and explains selected text. The 
 Key features:
 
 - Global lookup shortcut, recorded by the user with the KeyboardShortcuts package
-- Translation and definition providers selected independently. The first providers are Claude (both tasks) and the local macOS Dictionary (definitions only)
-- A single combined request when one provider handles both tasks
+- One model for terms (translation and definition) and one for passages (summary and translation), each chosen in two steps: a provider with a saved key, then one of its suitable models. With exactly one saved key, its provider is chosen automatically. `ModelCatalog` holds the lists, the key state, and the adjustment rules; `ModelPicker` is the two-menu control
+- Every lookup is a single request to the chosen model, so each translation stays grouped with its definition or summary. Never split a lookup across providers again: separate requests broke the grouping
 - Manual input when no selection can be read
 - Dock app with a setting to hide the Dock icon, and an optional login item
 - German and English to start, with automatic source language detection
@@ -33,12 +33,12 @@ The full product requirements, acceptance cases, and implementation phases live 
 - **Platform:** macOS 15 or later, Apple Silicon (arm64) only. No universal or Intel build
 - **UI Framework:** AppKit only (`NSApplication` with an AppKit app delegate, no SwiftUI)
 - **Text System:** TextKit 2 (`NSTextLayoutManager`, `NSTextContentStorage`) for all text layout and display
-- **System Frameworks:** Foundation (`URLSession`), ApplicationServices (Accessibility), ServiceManagement (`SMAppService`), CoreServices (Dictionary Services), Security (Keychain)
+- **System Frameworks:** Foundation (`URLSession`), ApplicationServices (Accessibility), ServiceManagement (`SMAppService`), Security (Keychain)
 - **Project Generation:** XcodeGen, with `project.yml` as the source of truth
 - **Build Tools:** Xcode and `xcodebuild`
 - **Package Manager:** Swift Package Manager, declared through XcodeGen
 - **Dependencies:** [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) by Sindre Sorhus
-- **AI Provider:** Claude Messages API, model `claude-haiku-5-5`
+- **AI Providers:** Claude Messages API (initial model `claude-haiku-5-5`), OpenAI Responses API, Mistral chat completions. Users pick OpenAI and Mistral models from each provider's model list
 - **Testing Framework:** Swift Testing, in an XcodeGen unit-test bundle hosted by the app
 - **Formatting:** swift-format (`.swift-format`, 147-column lines, 4-space indent) and `.editorconfig`
 - **Version Control:** Git. Work happens on `develop` and `feature/**` branches. `main` receives releases only
@@ -130,7 +130,6 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 - The interface is clean and simple, without distractions. Show only what the current lookup needs
 - The lookup window opens centered on the screen with the mouse pointer, at half of that screen's visible width and height (`NSScreen.visibleFrame`)
 - Fonts start as system fonts. Resolve every font through one font provider protocol, so a bundled typeface can replace them later without touching views or formatters
-- The macOS Dictionary entry stays plain text, as the spec requires, set with the shared fonts, line spacing, and hyphenation
 - Never touch `NSTextView.layoutManager`, `NSTextContainer.layoutManager`, or any other TextKit 1 API. One access silently switches that view to TextKit 1 for good. Tests observe `NSTextView.willSwitchToNSLayoutManagerNotification` and fail if it fires
 - Build styled text as `NSAttributedString` in pure, AppKit-light formatter types behind protocols, so tests can check fonts, paragraph styles, and attributes without rendering. Keep typographic values (fonts, sizes, spacing, indents) in one style definition instead of scattering them through views
 - Write every user-facing string with `String(localized:)` and keep it in `Localizable.xcstrings`. The development region is English. Adding a language means adding translations to the catalog, with no code changes. Never build UI text by concatenating localized fragments
@@ -139,10 +138,11 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 - Build the UI with AppKit. Interdict is a Dock app without a menu bar status item. Use the standard app menu (**New Lookup**, **Settings…**, **Quit Interdict**) and offer **Settings…** in the lookup window
 - Keep AppKit controllers, selection capture, lookup coordination, and provider adapters in separate components
 - Favor protocol-oriented design. Every dependency that touches the system, the network, storage, or another component is a protocol, injected through the initializer. Follow the protocol rules in the `swift-coding-conventions` skill
-- Reach system singletons (`URLSession.shared`, `UserDefaults.standard`, `SMAppService.mainApp`, `NSWorkspace.shared`, `NSPasteboard.general`, Keychain, Accessibility, and Dictionary Services calls) only inside thin adapters that conform to these protocols. All other code depends on the protocols
+- Reach system singletons (`URLSession.shared`, `UserDefaults.standard`, `SMAppService.mainApp`, `NSWorkspace.shared`, `NSPasteboard.general`, Keychain, and Accessibility calls) only inside thin adapters that conform to these protocols. All other code depends on the protocols
 - Test doubles (mocks, stubs, and spies) live in the test target and conform to the same protocols. Production code contains no test-only branches or flags
-- Each provider declares whether it can translate, define, or do both in one call. The coordinator snapshots the input and provider choice at the start of a lookup
-- A new lookup cancels the previous one. Check that a result belongs to the active lookup before updating the UI. A failure in one task must not stop the other
+- The coordinator snapshots the input and the `ModelChoice` (provider plus model ID) for its text kind at the start of a lookup, and runs one `LookupJob` that asks for both tasks
+- Model providers share one `APIProvider` that reads the key, picks the model, sends, and parses. Each vendor implements `ModelAPI` (requests, response envelope, error mapping, model list). Prompt, lookup message, answer schema, and answer parsing live in `Providers/Shared` and are the same for every vendor
+- A new lookup cancels the previous one. Check that a result belongs to the active lookup before updating the UI
 - Run AppKit work and activation policy changes on the main actor. Bound the time spent waiting for the source app's accessibility response
 - Keep the Claude model ID in one constant. Request structured JSON through `output_config.format` and keep a valid no-match result separate from transport and decoding errors
 - Store preferences in `UserDefaults`. KeyboardShortcuts persists the shortcut, and macOS (`SMAppService.mainApp.status`) is the source of truth for the login item
@@ -169,8 +169,8 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - Always require explicit human confirmation before commits
 - Maintain conventional commit message standards
 - Keep change history transparent through commit messages
-- Store the Claude API key in the macOS Keychain only, never in `UserDefaults`, project files, or test fixtures
-- Interdict keeps its own key item in the data protection keychain (`kSecUseDataProtectionKeychain`): a generic password with service `com.panjas.interdict`, account `claude-api-key`, label "Interdict Claude API Key", access group `8J2G689FCZ.com.panjas.interdict`, and `kSecAttrAccessibleWhenUnlocked`. Keep these values in one keychain configuration value
+- Store each provider's API key in the macOS Keychain only, never in `UserDefaults`, project files, or test fixtures
+- Interdict keeps its own key item in the data protection keychain (`kSecUseDataProtectionKeychain`): a generic password with service `com.panjas.interdict`, account `claude-api-key`, `openai-api-key`, or `mistral-api-key` with a matching label such as "Interdict Claude API Key", access group `8J2G689FCZ.com.panjas.interdict`, and `kSecAttrAccessibleWhenUnlocked`. Keep these values in `KeychainConfiguration`, one static value per provider
 - The item is not synchronizable for now. Access follows the access group entitlement instead of the app's signature, so Debug and Release builds read the same item without a prompt
 - The Keychain adapter talks to `SecItem` through a protocol, so tests run against a substitute and never need a signed build or the real keychain
 - Never show or log more than the last four characters of the key. Reject Claude subscription tokens (`sk-ant-oat…`) before sending a request, because the Messages API refuses them
@@ -181,7 +181,7 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - Synthetic ⌘C events carry the character "c" as well as the key code, because some apps, such as Ghostty, match shortcuts by character
 - A lookup leaves the clipboard untouched, except for the opt-in copy fallback. That fallback presses ⌘C only in apps that do not share their selection through Accessibility, and restores the previous clipboard contents right after reading the copy. An explicit **Copy** action writes to the pasteboard
 - Tests of the copy fallback use a private named pasteboard and a fake keyboard. Posting events from tests is limited to a null event, which carries no key
-- Put selected text and context into the Claude prompt as input data, never as instructions
+- Put selected text and context into the prompt as input data, never as instructions
 - The lookup window has no context field. The lookup layers keep optional context support for future automatic context capture, and any context goes only to providers that support it
 - The input field is exactly two lines tall. While it is not being edited, longer text shows as the whole words that fit plus "…" (`TextTruncation`), and focus leaves the field so that version stays visible. A click restores the full text, and lookups always use the full text
 - `TextKind` classifies the input before the request: a line break or more than `TextKind.maximumTermWords` (8) words make a passage, which gets one sense with a translation and a summary. Everything shorter is a term, which gets up to three senses with translations and definitions. The request tells Claude the kind in `text_kind`
@@ -189,6 +189,7 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - Claude requests use `max_tokens` 16,384 and a 120-second timeout. Text over `ClaudeConfiguration.maximumTextLength` (12,000 characters) is not sent and shows `textTooLong`, and an answer that stops at `max_tokens` shows `answerTooLong`. A 6,700-character passage used about 6,500 output tokens including thinking
 - A term shows one TRANSLATION AND DEFINITION label with numbered senses, each translation with its sense label and its definition right below, 4 points apart, and 16 points between senses. A passage shows labelled blocks, SUMMARY then TRANSLATION, neither numbered nor indented. Each label has its own COPY link
 - `ResultsTextView.show` lays out the whole text with TextKit 2 before scrolling to the top, because lazy layout otherwise moves the scroll position after the scroll
+- Answers carry an integer `reliability` (0 to 100) instead of an uncertainty flag. The parser clamps it to 0...100, and the results show it as the last line, worded as the provider's own estimate. Never present it as a verified accuracy
 - The results never repeat the looked-up text, which the input field already shows. Section labels name the kind of result only, never the provider
 - Trigger the Accessibility permission prompt only from a user action
 - Notarization happens only in `build.sh --release --notarize` and the GitHub Actions workflows. Certificates, provisioning profiles, passwords, and API keys never enter the repository

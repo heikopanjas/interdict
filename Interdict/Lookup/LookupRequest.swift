@@ -4,15 +4,15 @@ internal struct LookupRequest: Equatable, Sendable {
     internal let sourceLanguage: SourceLanguage
     internal let translationLanguage: Language
     internal let explanationLanguage: Language
-    internal let translationProvider: ProviderID
-    internal let definitionProvider: ProviderID
+    /// The term model for a term, or the passage model for a passage. One model answers both tasks, so its senses stay grouped.
+    internal let model: ModelChoice
 
     /// Captures the current settings for a lookup of the given input.
     @MainActor
     internal static func snapshot(of input: LookupInput, preferences: Preferences) -> LookupRequest {
+        let model = (TextKind(classifying: input.text) == .passage) ? preferences.passageModel : preferences.termModel
         return LookupRequest(
             input: input, sourceLanguage: preferences.sourceLanguage, translationLanguage: preferences.translationLanguage,
-            explanationLanguage: preferences.explanationLanguage, translationProvider: preferences.translationProvider,
-            definitionProvider: preferences.definitionProvider)
+            explanationLanguage: preferences.explanationLanguage, model: model)
     }
 }

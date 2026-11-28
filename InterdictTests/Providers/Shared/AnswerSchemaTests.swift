@@ -3,10 +3,10 @@ import Testing
 
 @testable import Interdict
 
-struct ClaudeSchemaTests {
+struct AnswerSchemaTests {
     func senseSchema(for tasks: Set<LookupTask>, textKind: TextKind = .term) throws -> [String: Any] {
         let schema = try #require(
-            try JSONSerialization.jsonObject(with: ClaudeSchema.schema(for: tasks, textKind: textKind).data()) as? [String: Any])
+            try JSONSerialization.jsonObject(with: AnswerSchema.schema(for: tasks, textKind: textKind).data()) as? [String: Any])
         let properties = try #require(schema["properties"] as? [String: Any])
         let senses = try #require(properties["senses"] as? [String: Any])
         return try #require(senses["items"] as? [String: Any])
@@ -28,13 +28,13 @@ struct ClaudeSchemaTests {
     @Test func passagesAskForASummaryField() throws {
         let sense = try self.senseSchema(for: [.translate, .define], textKind: .passage)
         #expect(sense["required"] as? [String] == ["sense", "translation", "summary"])
-        #expect(ClaudeSchema.definitionField(for: .term) == "definition")
+        #expect(AnswerSchema.definitionField(for: .term) == "definition")
     }
 
     @Test func answerDeclaresResultUncertaintyAndSenses() throws {
         let schema = try #require(
-            try JSONSerialization.jsonObject(with: ClaudeSchema.schema(for: [.translate], textKind: .term).data()) as? [String: Any])
-        #expect(schema["required"] as? [String] == ["result", "uncertain", "senses"])
+            try JSONSerialization.jsonObject(with: AnswerSchema.schema(for: [.translate], textKind: .term).data()) as? [String: Any])
+        #expect(schema["required"] as? [String] == ["result", "reliability", "senses"])
         #expect(schema["additionalProperties"] as? Bool == false)
         let result = try #require((schema["properties"] as? [String: Any])?["result"] as? [String: Any])
         #expect(result["enum"] as? [String] == ["found", "no_match"])

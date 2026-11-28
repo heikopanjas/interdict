@@ -5,13 +5,11 @@ import Synchronization
 /// A provider that answers every query with a fixed result and records the queries.
 final class StubProvider: LookupProvider {
     let id: ProviderID
-    let capabilities: ProviderCapabilities
     private let result: Result<ProviderOutcome, LookupError>
     private let recordedQueries = Mutex<[ProviderQuery]>([])
 
-    init(id: ProviderID, capabilities: ProviderCapabilities, result: Result<ProviderOutcome, LookupError>) {
+    init(id: ProviderID, result: Result<ProviderOutcome, LookupError>) {
         self.id = id
-        self.capabilities = capabilities
         self.result = result
     }
 

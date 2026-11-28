@@ -22,8 +22,6 @@ internal struct SystemFontProvider: FontProviding {
                 return self.serifFont(size: 17, weight: .medium)
             case .explanation:
                 return self.serifFont(size: 15, weight: .regular)
-            case .dictionaryEntry:
-                return self.serifFont(size: 15, weight: .regular)
             case .status:
                 return NSFont.systemFont(ofSize: 13, weight: .regular)
             case .action:

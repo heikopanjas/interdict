@@ -8,7 +8,7 @@ struct DisplayNameTests {
         #expect(SourceLanguage.allCases.map(\.displayName) == ["Automatic", "German", "English"])
     }
 
-    @Test func providersHaveSettingsNames() {
-        #expect(ProviderID.allCases.map(\.settingsName) == ["Claude", "macOS Dictionary (Local)"])
+    @Test func providersHaveNames() {
+        #expect(ProviderID.allCases.map(\.displayName) == ["Claude", "OpenAI", "Mistral"])
     }
 }

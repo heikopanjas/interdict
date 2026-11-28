@@ -19,18 +19,27 @@ struct ClaudeResponseParserTests {
                     [
                         Sense(label: "finance", translation: "Rendite", explanation: "Der Ertrag einer Geldanlage."),
                         Sense(label: "agriculture", translation: "Ernte", explanation: "Die Menge, die ein Feld hervorbringt.")
-                    ], uncertain: false))
+                    ], reliability: 90))
     }
 
     @Test func withoutContextAtMostThreeSensesAreKept() throws {
         let senses = [ClaudeFixtures.finance, ClaudeFixtures.agriculture, ClaudeFixtures.yielding, ClaudeFixtures.traffic]
-        let data = ClaudeFixtures.message(answer: ClaudeFixtures.answer(uncertain: true, senses: senses), thinkingFirst: false)
-        guard case .senses(let kept, let uncertain) = try ClaudeResponseParser.outcome(from: data, query: Self.noContext) else {
+        let data = ClaudeFixtures.message(answer: ClaudeFixtures.answer(reliability: 40, senses: senses), thinkingFirst: false)
+        guard case .senses(let kept, let reliability) = try ClaudeResponseParser.outcome(from: data, query: Self.noContext) else {
             Issue.record("Expected senses")
             return
         }
         #expect(kept.map(\.label) == ["finance", "agriculture", "giving way"])
-        #expect(uncertain == true)
+        #expect(reliability == 40)
+    }
+
+    @Test(arguments: [(140, 100), (-5, 0), (73, 73)])
+    func reliabilityStaysWithinZeroAndHundred(reported: Int, kept: Int) throws {
+        let data = ClaudeFixtures.message(answer: ClaudeFixtures.answer(reliability: reported, senses: [ClaudeFixtures.finance]))
+        #expect(
+            try ClaudeResponseParser.outcome(from: data, query: Self.noContext)
+                == .senses(
+                    [Sense(label: "finance", translation: "Rendite", explanation: "Der Ertrag einer Geldanlage.")], reliability: kept))
     }
 
     @Test func withContextOneSenseIsKept() throws {
@@ -48,7 +57,7 @@ struct ClaudeResponseParserTests {
             translationLanguage: .german, explanationLanguage: .german)
         let answer = ClaudeFixtures.answer(senses: [["sense": "passage", "translation": "Der ganze Text.", "summary": "Kurz gesagt."]])
         let outcome = try ClaudeResponseParser.outcome(from: ClaudeFixtures.message(answer: answer), query: query)
-        #expect(outcome == .senses([Sense(label: "passage", translation: "Der ganze Text.", explanation: "Kurz gesagt.")], uncertain: false))
+        #expect(outcome == .senses([Sense(label: "passage", translation: "Der ganze Text.", explanation: "Kurz gesagt.")], reliability: 90))
     }
 
     @Test func passagesKeepOneSense() throws {

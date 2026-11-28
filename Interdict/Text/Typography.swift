@@ -57,8 +57,6 @@ internal struct Typography {
                 return .labelColor
             case .explanation:
                 return .labelColor
-            case .dictionaryEntry:
-                return .labelColor
             case .status:
                 return .secondaryLabelColor
             case .action:
@@ -73,7 +71,7 @@ internal struct Typography {
         let style = NSMutableParagraphStyle()
         style.paragraphSpacing = spacing.after
         style.paragraphSpacingBefore = spacing.before
-        if role == .explanation || role == .dictionaryEntry {
+        if role == .explanation {
             style.lineHeightMultiple = Self.readingLineHeightMultiple
             style.usesDefaultHyphenation = true
         }
