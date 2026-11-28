@@ -18,15 +18,17 @@ internal struct AppEnvironment {
     internal let screens: any ScreenLocating
     internal let selection: any SelectionSource
     internal let accessibility: AccessibilityAPI
+    internal let keychain: KeychainStore
     internal let registry: ProviderRegistry
     internal let typography: Typography
 
     internal static func live() -> AppEnvironment {
         let application = NSApplication.shared
+        let keychain = KeychainStore(api: .live, configuration: .claudeAPIKey)
+        // An ephemeral session keeps no cache, cookies, or credentials on disk, so responses never persist.
+        let http = URLSession(configuration: .ephemeral)
         let registry = ProviderRegistry(providers: [
-            UnavailableProvider(
-                id: .claude,
-                capabilities: ProviderCapabilities(canTranslate: true, canDefine: true, supportsCombinedLookup: true, supportsContext: true)),
+            ClaudeProvider(keychain: keychain, http: http, configuration: .standard),
             UnavailableProvider(
                 id: .macOSDictionary,
                 capabilities: ProviderCapabilities(canTranslate: false, canDefine: true, supportsCombinedLookup: false, supportsContext: false))
@@ -36,6 +38,7 @@ internal struct AppEnvironment {
             loginItemService: SMAppService.mainApp, loginItemSettings: SMAppService.self, urlOpener: NSWorkspace.shared,
             pasteboard: NSPasteboard.general,
             notifications: NotificationCenter.default, appleEvents: NSAppleEventManager.shared(), shortcuts: .live, screens: SystemScreenLocator(),
-            selection: AccessibilitySelectionSource(api: .live), accessibility: .live, registry: registry, typography: Typography())
+            selection: AccessibilitySelectionSource(api: .live), accessibility: .live, keychain: keychain, registry: registry,
+            typography: Typography())
     }
 }

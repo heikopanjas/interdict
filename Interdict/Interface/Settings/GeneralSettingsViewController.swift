@@ -66,16 +66,7 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
         ])
         grid.column(at: 0).xPlacement = .trailing
         grid.rowSpacing = 10
-        grid.translatesAutoresizingMaskIntoConstraints = false
-        let container = NSView()
-        container.addSubview(grid)
-        NSLayoutConstraint.activate([
-            grid.topAnchor.constraint(equalTo: container.topAnchor, constant: 20),
-            grid.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -20),
-            grid.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 20),
-            grid.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -20)
-        ])
-        self.view = container
+        self.view = SettingsLayout.container(for: grid)
         self.refresh()
     }
 

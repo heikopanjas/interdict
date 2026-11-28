@@ -4,6 +4,19 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.4.0, phase 7 claude provider 17:48)
+
+- added the claude provider: one messages api request per lookup with structured output, api version 2026-10-21, claude-haiku-5-5, effort low, max_tokens 2048, and no sampling, thinking, or fallback fields
+- the lookup reaches claude as a json object in the user message, so the user's text cannot leave its field; the system prompt treats every field as data
+- responses skip thinking blocks, keep at most three senses without context and one with context, and map refusals, max_tokens, and malformed answers to their own errors
+- http errors map by error type first and status second; messages never include the key, the text, or a response body
+- added the lookup settings tab for providers and languages and the claude tab, which saves, replaces, and removes the key and shows only its last four characters
+- the live claude provider uses an ephemeral url session, so no response is cached on disk
+- the lookup tab already offers macos dictionary, backed by the placeholder provider until phase 8
+- request bodies use a small JSONValue type, so the only encoding failure, a value such as nan, is testable
+- spec phase 2 is complete in code; the live claude call is a manual check in plan phase 9
+- version bump: 0.3.0 to 0.4.0 (MINOR - claude lookups are new user-visible behavior)
+
 ### 2026-11-28 (v0.3.0, phase 6 selection capture 17:43)
 
 - the shortcut reads the focused element's selected text through accessibility off the main actor, with a 0.25 second messaging timeout per call, before interdict shows or activates anything

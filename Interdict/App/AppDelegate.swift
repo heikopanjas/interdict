@@ -17,8 +17,10 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
         let loginItem = LoginItemController(service: environment.loginItemService, settingsOpener: environment.loginItemSettings)
         let general = GeneralSettingsViewController(
             dockIcon: self.dockIcon, loginItem: loginItem, accessibility: self.accessibilityAccess, terminator: environment.terminator)
+        let lookup = LookupSettingsViewController(preferences: environment.preferences)
+        let claude = ClaudeSettingsViewController(keychain: environment.keychain)
         self.settingsWindow = SettingsWindowController(
-            panes: [general], application: environment.application, notifications: environment.notifications)
+            panes: [general, lookup, claude], application: environment.application, notifications: environment.notifications)
         self.lookupWindow = LookupWindowController(
             registry: environment.registry, preferences: environment.preferences, typography: environment.typography, screens: environment.screens,
             application: environment.application, pasteboard: environment.pasteboard)

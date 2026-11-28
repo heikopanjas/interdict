@@ -1,4 +1,5 @@
 import AppKit
+import Security
 
 @testable import Interdict
 
@@ -18,6 +19,7 @@ final class TestEnvironment {
     var screens = ScreenLocatorStub(visibleFrame: NSRect(x: 0, y: 0, width: 1200, height: 900))
     var selection: any SelectionSource = SelectionSourceStub(result: .noSelection)
     let accessibility = AccessibilityFake()
+    let keychainFake = SecItemFake()
     var providers: [any LookupProvider] = [
         StubProvider(
             id: .claude, capabilities: .everything,
@@ -33,8 +35,19 @@ final class TestEnvironment {
             loginItemService: self.loginItem, loginItemSettings: LoginItemSettingsOpenerSpy.self, urlOpener: self.urlOpener,
             pasteboard: self.pasteboard,
             notifications: self.notifications, appleEvents: self.appleEvents, shortcuts: self.shortcuts.registry, screens: self.screens,
-            selection: self.selection, accessibility: self.accessibility.api, registry: ProviderRegistry(providers: self.providers),
+            selection: self.selection, accessibility: self.accessibility.api, keychain: self.keychain,
+            registry: ProviderRegistry(providers: self.providers),
             typography: Typography())
+    }
+
+    var keychain: KeychainStore {
+        return KeychainStore(api: self.keychainFake.api, configuration: .claudeAPIKey)
+    }
+
+    /// Stores a key in the fake keychain, as a successful read returns it.
+    func storeKey(_ key: String) {
+        self.keychainFake.copyStatus = errSecSuccess
+        self.keychainFake.copyResult = Data(key.utf8) as CFData
     }
 
     var accessibilityAccess: AccessibilityAccess {
