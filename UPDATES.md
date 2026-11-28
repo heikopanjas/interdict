@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.1.4, phase 3 lookup coordination 17:28)
+
+- added the provider protocol with typed LookupError throws, provider queries, and the provider registry
+- LookupJob splits a request into one combined job or one job per task, and passes the context only to providers that support it
+- LookupCoordinator runs the jobs in a task group, updates each section on its own, and drops results of superseded or cancelled lookups through a generation number
+- the planned SpyProvider became part of StubProvider, which records its queries, and TextRoutingProvider lets two lookups get different answers in ordering tests
+- guards that could never fail were removed instead of being left uncovered, and the coordinator tests passed 20 repeated runs
+- version bump: 0.1.3 to 0.1.4 (PATCH - internal types without user-visible behavior)
+
 ### 2026-11-28 (v0.1.3, phase 2 preferences and domain model 17:26)
 
 - added languages, provider ids and capabilities, and preferences with defaults and fallbacks for unknown stored values
