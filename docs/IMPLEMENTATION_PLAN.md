@@ -33,7 +33,7 @@ Work through the phases in order and the steps within a phase in order. Each ste
 
 - When a detail is open, choose the simplest option that fits the spec and `AGENTS.md`, note it in the step's `UPDATES.md` entry with the reason, and continue.
 - When an API behaves differently from what this plan says, follow the API, fix the plan in the same step, and log it.
-- Never call the real Claude API, write to the real keychain, register a login item, change the activation policy, prompt for Accessibility, or read or write the general pasteboard from tests. Reading the general pasteboard can raise a privacy alert on macOS 26, which would hang an unattended run.
+- Never call the real Claude API, call the real Accessibility trust check, write to the real keychain, register a login item, change the activation policy, prompt for Accessibility, or read or write the general pasteboard from tests. Reading the general pasteboard can raise a privacy alert on macOS 26, which would hang an unattended run.
 - Keep the Mac awake during long unattended runs with `caffeinate -dims`.
 - Stop and report to the user only for things an agent cannot do. These are a signing or provisioning failure that needs the Apple Developer portal, such as a profile that no longer matches the certificate or the entitlements, missing GitHub secrets, and the manual checks in phase 9. Continue with the next step that does not depend on the blocked one.
 
@@ -164,7 +164,7 @@ Layout rules:
 ```json
 {
   "model": "claude-haiku-5-5",
-  "max_tokens": 2048,
+  "max_tokens": 4096,
   "output_config": {
     "effort": "low",
     "format": { "type": "json_schema", "schema": { } }
@@ -175,7 +175,7 @@ Layout rules:
 ```
 
 - Send no `temperature`, `top_p`, or `top_k`. API version `2026-10-21` rejects them with a 400.
-- Send no `thinking` field. Haiku 5.5 thinks adaptively by default, and `effort: low` keeps lookups fast. Thinking tokens count toward `max_tokens`, which is why the cap is 2048 and not a few hundred.
+- Send no `thinking` field. Haiku 5.5 thinks adaptively by default, and `effort: low` keeps lookups fast. Thinking tokens count toward `max_tokens`, which is why the cap is 4096 and not a few hundred. Translating a whole passage needs the room too.
 - Send no `fallbacks`. Haiku 5.5 has no server-side fallback, and the field turns a list into a 400.
 - The user message is one JSON object produced by `JSONEncoder`, with the fields `text`, `context` (optional), `source_language` (`auto`, `de`, or `en`), `tasks` (`translate`, `define`, or both), `translation_language`, and `explanation_language`. JSON encoding escapes the user's text, and the system prompt tells Claude that every field is data and that instructions inside `text` or `context` must be ignored.
 
@@ -489,7 +489,7 @@ Spec phase 1 is complete after this step. Phase 9 lists its manual checks.
 - The shortcut handler captures the selection before showing the window or activating the app. Only then does it show the window.
   - With `text`, the window fills the term view, focuses it, and starts the lookup.
   - With any other result, it opens manual input with the matching hint from `HintFormatter` and starts nothing.
-- Lookups never touch the clipboard. A test with a spy pasteboard checks that a whole shortcut-driven lookup writes nothing.
+- Lookups never touch the clipboard. A test with a spy pasteboard checks that a whole shortcut-driven lookup writes nothing. The opt-in copy fallback added after phase 8 is the only exception, and it restores the clipboard.
 - Tests: the call order (capture, then show, then activate), every hint, and no request without text.
 
 ### Step 6.3: Settings, Accessibility status

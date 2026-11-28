@@ -42,9 +42,47 @@ struct ClaudeResponseParserTests {
         #expect(kept.map(\.translation) == ["Rendite"])
     }
 
+    @Test func passageSummaryBecomesTheExplanation() throws {
+        let query = ProviderQuery(
+            tasks: [.translate, .define], text: "One two three four five six seven eight nine", context: nil, sourceLanguage: .automatic,
+            translationLanguage: .german, explanationLanguage: .german)
+        let answer = ClaudeFixtures.answer(senses: [["sense": "passage", "translation": "Der ganze Text.", "summary": "Kurz gesagt."]])
+        let outcome = try ClaudeResponseParser.outcome(from: ClaudeFixtures.message(answer: answer), query: query)
+        #expect(outcome == .senses([Sense(label: "passage", translation: "Der ganze Text.", explanation: "Kurz gesagt.")], uncertain: false))
+    }
+
+    @Test func passagesKeepOneSense() throws {
+        let query = ProviderQuery(
+            tasks: [.translate, .define], text: "One two three four five six seven eight nine", context: nil, sourceLanguage: .automatic,
+            translationLanguage: .german, explanationLanguage: .german)
+        let data = ClaudeFixtures.message(answer: ClaudeFixtures.answer(senses: [ClaudeFixtures.finance, ClaudeFixtures.agriculture]))
+        guard case .senses(let kept, _) = try ClaudeResponseParser.outcome(from: data, query: query) else {
+            Issue.record("Expected senses")
+            return
+        }
+        #expect(kept.count == 1)
+    }
+
     @Test(arguments: [ClaudeFixtures.answer(result: "no_match", senses: []), ClaudeFixtures.answer(senses: [])])
     func answersWithoutSensesAreNoMatch(answer: String) throws {
         #expect(try ClaudeResponseParser.outcome(from: ClaudeFixtures.message(answer: answer), query: Self.noContext) == .noMatch)
+    }
+
+    @Test func diagnosticSummaryNamesStopReasonAndTokensOnly() throws {
+        let withUsage = Data(#"{"content":[],"stop_reason":"end_turn","usage":{"output_tokens":321}}"#.utf8)
+        let without = Data(#"{"content":[]}"#.utf8)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        #expect(try decoder.decode(ClaudeMessagesResponse.self, from: withUsage).diagnosticSummary == "stop reason end_turn, output tokens 321")
+        #expect(try decoder.decode(ClaudeMessagesResponse.self, from: without).diagnosticSummary == "stop reason none, output tokens unknown")
+    }
+
+    @Test func answerAtTheOutputLimitIsTooLong() {
+        #expect(throws: LookupError.answerTooLong) {
+            try ClaudeResponseParser.outcome(
+                from: ClaudeFixtures.message(answer: ClaudeFixtures.answer(senses: [ClaudeFixtures.finance]), stopReason: "max_tokens"),
+                query: Self.noContext)
+        }
     }
 
     @Test func refusalIsReported() {
@@ -54,11 +92,11 @@ struct ClaudeResponseParserTests {
     }
 
     @Test(arguments: [
-        ClaudeFixtures.message(answer: ClaudeFixtures.answer(senses: [ClaudeFixtures.finance]), stopReason: "max_tokens"),
         ClaudeFixtures.message(answer: "{not json"),
         ClaudeFixtures.message(answer: ClaudeFixtures.answer(result: "maybe", senses: [])),
         Data("not a response".utf8),
-        Data(#"{"content":[{"type":"thinking"}],"stop_reason":"end_turn"}"#.utf8)
+        Data(#"{"content":[{"type":"thinking"}],"stop_reason":"end_turn"}"#.utf8),
+        ClaudeFixtures.message(answer: ClaudeFixtures.answer(senses: [ClaudeFixtures.finance]), stopReason: "pause_turn")
     ])
     func unusableResponsesAreReported(data: Data) {
         #expect(throws: LookupError.unusableResponse) {

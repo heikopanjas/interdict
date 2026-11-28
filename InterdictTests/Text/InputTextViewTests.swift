@@ -73,6 +73,68 @@ struct InputTextViewTests {
         #expect(window.firstResponder === first)
     }
 
+    func viewInWindow(width: CGFloat) -> (InputTextView, NSWindow) {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        let view = self.makeView()
+        view.frame = NSRect(x: 0, y: 0, width: width, height: 60)
+        window.contentView?.addSubview(view)
+        return (view, window)
+    }
+
+    @Test func longTextShowsWholeWordsWithAnEllipsisButKeepsTheFullText() {
+        let (view, _) = self.viewInWindow(width: 420)
+        view.setText(TextTruncationTests.passage)
+        #expect(view.showShortenedText() == true)
+        #expect(view.string.hasSuffix("…") == true)
+        #expect(view.text == TextTruncationTests.passage)
+        #expect(view.fullText == TextTruncationTests.passage)
+    }
+
+    @Test func editingStartsFromTheFullText() {
+        let (view, window) = self.viewInWindow(width: 420)
+        view.setText(TextTruncationTests.passage)
+        view.showShortenedText()
+        window.makeFirstResponder(view)
+        #expect(view.string == TextTruncationTests.passage)
+        #expect(view.fullText == nil)
+        #expect(view.selectedRange().location == (TextTruncationTests.passage as NSString).length)
+    }
+
+    @Test func shortTextIsNotShortened() {
+        let (view, _) = self.viewInWindow(width: 420)
+        view.setText("yield")
+        #expect(view.showShortenedText() == false)
+        #expect(view.string == "yield")
+        #expect(view.fullText == nil)
+    }
+
+    @Test func viewWithoutWidthLeavesTheTextAlone() {
+        let view = self.makeView()
+        view.setText(TextTruncationTests.passage)
+        #expect(view.showShortenedText() == false)
+        #expect(view.string == TextTruncationTests.passage)
+    }
+
+    @Test func resizingShortensTheTextAgain() {
+        let (view, _) = self.viewInWindow(width: 420)
+        view.setText(TextTruncationTests.passage)
+        view.showShortenedText()
+        let narrow = view.string
+        view.setFrameSize(NSSize(width: 800, height: view.frame.height))
+        #expect(view.string.count > narrow.count)
+        #expect(view.text == TextTruncationTests.passage)
+        view.setText("yield")
+        view.setFrameSize(NSSize(width: 500, height: view.frame.height))
+        #expect(view.string == "yield")
+    }
+
+    @Test func heightShowsExactlyTheVisibleLines() {
+        let view = self.makeView()
+        let lineHeight = TextTruncation.lineHeight(of: view.displayFont)
+        #expect(view.heightForVisibleLines == 2 * lineHeight + 2 * view.textContainerInset.height)
+        #expect(view.displayFont.pointSize == 20)
+    }
+
     @Test func pasteInsertsPlainTextOnly() throws {
         let temporary = TemporaryPasteboard()
         let rich = NSAttributedString(string: "Rendite", attributes: [.font: NSFont.boldSystemFont(ofSize: 30)])

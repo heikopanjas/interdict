@@ -13,4 +13,8 @@ internal enum LookupError: Error, Equatable, Sendable {
     case requestFailed
     case refused
     case unusableResponse
+    /// The text is longer than one lookup can translate. Nothing was sent.
+    case textTooLong(limit: Int)
+    /// Claude's answer reached the output limit before it was complete.
+    case answerTooLong
 }

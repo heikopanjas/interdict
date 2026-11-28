@@ -8,9 +8,9 @@ struct TypographyTests {
     let typography = Typography()
 
     @Test(arguments: [
-        (TextRole.term, NSColor.labelColor), (.input, .labelColor), (.context, .labelColor), (.sectionLabel, .secondaryLabelColor),
+        (TextRole.input, NSColor.labelColor), (.sectionLabel, .secondaryLabelColor),
         (.senseNumber, .secondaryLabelColor), (.translation, .labelColor), (.explanation, .labelColor), (.dictionaryEntry, .labelColor),
-        (.status, .secondaryLabelColor), (.action, .controlAccentColor)
+        (.status, .secondaryLabelColor), (.action, .controlAccentColor), (.labelAction, .controlAccentColor)
     ])
     func roleUsesItsSemanticColor(role: TextRole, color: NSColor) {
         #expect(Typography.color(for: role) == color)
@@ -36,13 +36,13 @@ struct TypographyTests {
 
     @Test(arguments: [TextRole.explanation, .dictionaryEntry])
     func readingTextIsHyphenatedWithOpenLines(role: TextRole) {
-        let style = Typography.paragraphStyle(for: role, indented: false, startsSection: false)
+        let style = Typography.paragraphStyle(for: role, indented: false, spacing: .regular)
         #expect(style.usesDefaultHyphenation == true)
         #expect(style.lineHeightMultiple == Typography.readingLineHeightMultiple)
     }
 
     @Test func interfaceTextIsNotHyphenated() {
-        let style = Typography.paragraphStyle(for: .status, indented: false, startsSection: false)
+        let style = Typography.paragraphStyle(for: .status, indented: false, spacing: .regular)
         #expect(style.usesDefaultHyphenation == false)
         #expect(style.lineHeightMultiple == 0)
         #expect(style.paragraphSpacing == Typography.paragraphSpacing)
@@ -51,7 +51,7 @@ struct TypographyTests {
     }
 
     @Test func indentedParagraphsHangTheSenseNumber() {
-        let style = Typography.paragraphStyle(for: .translation, indented: true, startsSection: false)
+        let style = Typography.paragraphStyle(for: .translation, indented: true, spacing: .regular)
         #expect(style.headIndent == Typography.senseIndent)
         #expect(style.firstLineHeadIndent == 0)
         #expect(style.tabStops.map(\.location) == [Typography.senseIndent])
@@ -59,7 +59,7 @@ struct TypographyTests {
 
     @Test func sectionsStartWithSpaceBefore() {
         #expect(
-            Typography.paragraphStyle(for: .sectionLabel, indented: false, startsSection: true).paragraphSpacingBefore == Typography.sectionSpacing
+            Typography.paragraphStyle(for: .sectionLabel, indented: false, spacing: .section).paragraphSpacingBefore == Typography.sectionSpacing
         )
     }
 }

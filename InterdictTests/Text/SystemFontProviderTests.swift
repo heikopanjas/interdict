@@ -6,8 +6,9 @@ import Testing
 @MainActor
 struct SystemFontProviderTests {
     nonisolated static let sizes: [(TextRole, CGFloat, Bool)] = [
-        (.term, 22, true), (.input, 20, true), (.context, 13, false), (.sectionLabel, 11, false), (.senseNumber, 13, false),
-        (.translation, 17, true), (.explanation, 15, true), (.dictionaryEntry, 15, true), (.status, 13, false), (.action, 13, false)
+        (.input, 20, true), (.sectionLabel, 10, false), (.senseNumber, 13, false),
+        (.translation, 17, true), (.explanation, 15, true), (.dictionaryEntry, 15, true), (.status, 13, false), (.action, 13, false),
+        (.labelAction, 10, false)
     ]
 
     @Test(arguments: Self.sizes)
@@ -22,7 +23,7 @@ struct SystemFontProviderTests {
         let provider = SystemFontProvider { _ in
             return nil
         }
-        #expect(provider.font(for: .term).familyName == NSFont.systemFont(ofSize: 22).familyName)
+        #expect(provider.font(for: .input).familyName == NSFont.systemFont(ofSize: 20).familyName)
     }
 
     @Test func unavailableSerifFontFallsBackToTheSystemFont() {

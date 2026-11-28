@@ -20,14 +20,4 @@ internal enum ProviderID: String, CaseIterable, Sendable {
                 return String(localized: "macOS Dictionary (Local)")
         }
     }
-
-    /// The name shown in source labels.
-    internal var displayName: String {
-        switch self {
-            case .claude:
-                return String(localized: "Claude")
-            case .macOSDictionary:
-                return String(localized: "macOS Dictionary")
-        }
-    }
 }

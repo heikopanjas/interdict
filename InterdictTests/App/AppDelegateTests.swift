@@ -81,7 +81,7 @@ struct AppDelegateTests {
 
     @Test(arguments: [
         (SelectionResult.permissionDenied, "Accessibility access"), (.noSelection, "No text was selected"),
-        (.unreadable, "could not read the selection")
+        (.unreadable, "does not share its selection"), (.copyFailed, "neither read nor copy")
     ])
     func missingSelectionOpensManualEntryWithTheReason(result: SelectionResult, hint: String) {
         let delegate = self.launch(asLoginItem: true)
@@ -90,6 +90,28 @@ struct AppDelegateTests {
         #expect(delegate.lookupWindow.window.isVisible == true)
         #expect(delegate.lookupWindow.resultsView.string.contains(hint) == true)
         #expect(delegate.lookupWindow.coordinator.state == nil)
+    }
+
+    @Test func copyFallbackLooksUpTheCopiedText() async {
+        self.test.selection = SelectionSourceStub(result: .unreadable)
+        self.test.copier.text = "bond"
+        self.test.preferences.copiesSelectionAsFallback = true
+        let delegate = self.launch(asLoginItem: true)
+        defer { delegate.lookupWindow.window.close() }
+        await delegate.shortcutPressed().value
+        #expect(delegate.lookupWindow.termView.string == "bond")
+        #expect(self.test.copier.copyCount == 1)
+    }
+
+    @Test func clipboardTextIsLookedUpWhenNoSelectionIsFound() async {
+        self.test.selection = SelectionSourceStub(result: .unreadable)
+        self.test.clipboard.pasteboard.clearContents()
+        self.test.clipboard.pasteboard.setString("dividend", forType: .string)
+        let delegate = self.launch(asLoginItem: true)
+        defer { delegate.lookupWindow.window.close() }
+        await delegate.shortcutPressed().value
+        #expect(delegate.lookupWindow.termView.string == "dividend")
+        #expect(self.test.clipboard.pasteboard.string(forType: .string) == "dividend")
     }
 
     @Test func accessibilityHintLinkAsksForAccess() {

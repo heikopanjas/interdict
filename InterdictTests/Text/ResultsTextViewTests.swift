@@ -18,6 +18,18 @@ struct ResultsTextViewTests {
         #expect(self.textKit1Guard.fallbackCount == 0)
     }
 
+    @Test func newResultsStartAtTheTop() {
+        let view = ResultsTextView.make()
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 100))
+        scrollView.documentView = view
+        view.frame = NSRect(x: 0, y: 0, width: 300, height: 100)
+        view.show(NSAttributedString(string: String(repeating: "Ein Absatz mit Text.\n", count: 80)))
+        view.scroll(NSPoint(x: 0, y: 500))
+        view.show(NSAttributedString(string: String(repeating: "Neuer Text.\n", count: 80)))
+        #expect(scrollView.contentView.bounds.origin.y == 0)
+        #expect(view.selectedRange() == NSRange(location: 0, length: 0))
+    }
+
     @Test func clickedActionLinksReachTheHandler() {
         let view = ResultsTextView.make()
         var actions: [ResultsAction] = []

@@ -10,6 +10,9 @@ BUILD_DIR="${ROOT}/.build"
 # and without it Xcode's global build-location preference can move the products directory.
 SYMROOT_DIR="${BUILD_DIR}/Products"
 DEBUG_APP="${SYMROOT_DIR}/Debug/${APP_NAME}.app"
+# Tests build an ad-hoc signed copy with the same bundle ID. It goes elsewhere so it never replaces the signed Debug app,
+# whose signature macOS ties to the Accessibility permission.
+TEST_SYMROOT_DIR="${BUILD_DIR}/TestProducts"
 RESULT_BUNDLE="${BUILD_DIR}/TestResults.xcresult"
 ARCHIVE_PATH="${BUILD_DIR}/${APP_NAME}.xcarchive"
 EXPORT_PATH="${BUILD_DIR}/export"
@@ -146,7 +149,7 @@ run_tests() {
     # Tests never use the real keychain. Without a profile, macOS refuses to launch an app that carries
     # keychain-access-groups, so the test build drops the entitlements along with the signature.
     xcodebuild_common -configuration Debug -destination "$DEBUG_DESTINATION" -resultBundlePath "$RESULT_BUNDLE" \
-        SYMROOT="$SYMROOT_DIR" \
+        SYMROOT="$TEST_SYMROOT_DIR" \
         CODE_SIGN_STYLE=Manual \
         CODE_SIGN_IDENTITY=- \
         DEVELOPMENT_TEAM= \

@@ -40,6 +40,28 @@ struct ClaudeProviderTests {
         #expect(senses.count == 2)
     }
 
+    @Test func textBeyondTheLimitIsNotSent() async {
+        self.storeKey("sk-ant-api03-test")
+        let http = HTTPClientStub(replies: [.notHTTP])
+        let query = ProviderQuery(
+            tasks: [.translate, .define], text: String(repeating: "a", count: ClaudeConfiguration.standard.maximumTextLength + 1), context: nil,
+            sourceLanguage: .automatic, translationLanguage: .german, explanationLanguage: .german)
+        await #expect(throws: LookupError.textTooLong(limit: 12_000)) {
+            try await self.provider(http).lookup(query)
+        }
+        #expect(http.requests.isEmpty == true)
+    }
+
+    @Test func textAtTheLimitIsSent() async throws {
+        self.storeKey("sk-ant-api03-test")
+        let http = HTTPClientStub(replies: [.response(ClaudeFixtures.paired, status: 200, headers: [:])])
+        let query = ProviderQuery(
+            tasks: [.translate, .define], text: String(repeating: "a", count: ClaudeConfiguration.standard.maximumTextLength), context: nil,
+            sourceLanguage: .automatic, translationLanguage: .german, explanationLanguage: .german)
+        _ = try await self.provider(http).lookup(query)
+        #expect(http.requests.count == 1)
+    }
+
     @Test func missingKeySendsNothing() async {
         let http = HTTPClientStub(replies: [.notHTTP])
         await #expect(throws: LookupError.missingAPIKey) {

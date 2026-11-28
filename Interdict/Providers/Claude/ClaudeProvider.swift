@@ -15,6 +15,9 @@ internal struct ClaudeProvider: LookupProvider {
     }
 
     internal func lookup(_ query: ProviderQuery) async throws(LookupError) -> ProviderOutcome {
+        if query.text.count > self.configuration.maximumTextLength {
+            throw LookupError.textTooLong(limit: self.configuration.maximumTextLength)
+        }
         let apiKey = try self.apiKey()
         let request = try ClaudeRequestBuilder(configuration: self.configuration).request(for: query, apiKey: apiKey)
         let data: Data

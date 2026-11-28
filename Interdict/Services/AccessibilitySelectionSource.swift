@@ -35,16 +35,78 @@ internal struct AccessibilitySelectionSource: SelectionSource {
 
         var selectedValue: CFTypeRef?
         let selectionError = self.api.copyAttributeValue(element, kAXSelectedTextAttribute as CFString, &selectedValue)
-        guard selectionError == .success else {
+        DiagnosticLog.selection.notice("Selected text attribute: error \(selectionError.rawValue, privacy: .public)")
+        if selectionError == .success {
+            if let text = Self.nonBlankText(selectedValue) {
+                return .text(text)
+            }
+        }
+        else if Self.isMissingAttribute(selectionError) == false {
             return Self.result(for: selectionError)
         }
-        guard let text = selectedValue as? String else {
+        // Some apps expose only the selected range. Its length also tells "nothing selected" apart from "not shared".
+        return self.readSelectionByRange(of: element)
+    }
+
+    private func readSelectionByRange(of element: AXUIElement) -> SelectionResult {
+        var rangeValue: CFTypeRef?
+        let rangeError = self.api.copyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeValue)
+        DiagnosticLog.selection.notice("Selected range attribute: error \(rangeError.rawValue, privacy: .public)")
+        guard rangeError == .success else {
             return .unreadable
         }
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
+        guard let range = rangeValue else {
+            return .unreadable
+        }
+        guard let selectedRange = Self.range(of: range) else {
+            return .unreadable
+        }
+        DiagnosticLog.selection.notice("Selected range length: \(selectedRange.length, privacy: .public)")
+        if selectedRange.length == 0 {
+            return .noSelection
+        }
+        var stringValue: CFTypeRef?
+        guard
+            self.api.copyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute as CFString, range, &stringValue) == .success
+        else {
+            return .unreadable
+        }
+        guard let text = Self.nonBlankText(stringValue) else {
             return .noSelection
         }
         return .text(text)
+    }
+
+    /// The selected range, when the value is an AXValue that holds a range.
+    internal static func range(of value: CFTypeRef) -> CFRange? {
+        guard CFGetTypeID(value) == AXValueGetTypeID() else {
+            return nil
+        }
+        // The type ID check above makes this cast safe. CoreFoundation types cannot be cast conditionally.
+        let axValue = unsafeDowncast(value, to: AXValue.self)
+        var range = CFRange()
+        guard AXValueGetValue(axValue, .cfRange, &range) == true else {
+            return nil
+        }
+        return range
+    }
+
+    private static func nonBlankText(_ value: CFTypeRef?) -> String? {
+        guard let text = value as? String else {
+            return nil
+        }
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
+            return nil
+        }
+        return text
+    }
+
+    /// The app does not report this attribute, so another way of reading the selection may still work.
+    private static func isMissingAttribute(_ error: AXError) -> Bool {
+        if error == .noValue {
+            return true
+        }
+        return error == .attributeUnsupported
     }
 
     internal static func result(for error: AXError) -> SelectionResult {

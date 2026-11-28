@@ -26,6 +26,13 @@ internal enum LookupErrorPresentation {
                 return String(localized: "Claude declined this lookup.")
             case .unusableResponse:
                 return String(localized: "Claude sent an answer that Interdict could not use.")
+            case .textTooLong(let limit):
+                return String(
+                    localized:
+                        "This text is too long for one lookup. Interdict translates up to \(limit.formatted()) characters at a time. Select a shorter part."
+                )
+            case .answerTooLong:
+                return String(localized: "Claude's answer was too long for one lookup. Try a shorter part of the text.")
         }
     }
 
@@ -53,6 +60,10 @@ internal enum LookupErrorPresentation {
                 return nil
             case .unusableResponse:
                 return .retry
+            case .textTooLong:
+                return nil
+            case .answerTooLong:
+                return nil
         }
     }
 

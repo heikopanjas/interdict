@@ -15,7 +15,6 @@ struct LookupWindowControllerTests {
 
         #expect(controller.window.isVisible == true)
         #expect(controller.termView.string.isEmpty == true)
-        #expect(controller.contextView.string.isEmpty == true)
         #expect(controller.resultsView.string.contains("No text was selected") == true)
         #expect(controller.window.firstResponder === controller.termView)
         #expect(self.test.application.activationCount == 1)
@@ -53,6 +52,27 @@ struct LookupWindowControllerTests {
         #expect(controller.window.isVisible == true)
     }
 
+    @Test func longTextIsShortenedOnScreenButLookedUpInFull() async throws {
+        let claude = StubProvider(id: .claude, capabilities: .everything, result: .success(.noMatch))
+        self.test.providers = [claude]
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        let task = try #require(controller.lookUp(TextTruncationTests.passage))
+        await task.value
+
+        #expect(controller.termView.string.hasSuffix("…") == true)
+        #expect(controller.window.firstResponder !== controller.termView)
+        #expect(claude.queries.first?.text == TextTruncationTests.passage.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    @Test func shortTextKeepsTheCursorInTheField() async {
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        await controller.lookUp("yield")?.value
+        #expect(controller.termView.string == "yield")
+        #expect(controller.window.firstResponder === controller.termView)
+    }
+
     @Test func emptyTermShowsAHintInsteadOfLookingUp() {
         let controller = self.test.makeLookupWindow()
         controller.termView.setText("   ")
@@ -61,15 +81,15 @@ struct LookupWindowControllerTests {
         #expect(controller.resultsView.string.contains("Type a word or phrase first.") == true)
     }
 
-    @Test func returnInTheContextViewRerunsWithTheContext() async throws {
+    @Test func returnLooksUpTheTermWithoutContext() async throws {
         let claude = StubProvider(id: .claude, capabilities: .everything, result: .success(.noMatch))
         self.test.providers = [claude]
         let controller = self.test.makeLookupWindow()
         controller.termView.setText("yield")
-        controller.contextView.setText("The bond yields 4%.")
-        controller.inputTextViewDidSubmit(controller.contextView)
+        controller.inputTextViewDidSubmit(controller.termView)
         await controller.coordinator.start(try #require(controller.coordinator.state?.request)).value
-        #expect(claude.queries.first?.context == "The bond yields 4%.")
+        #expect(claude.queries.first?.text == "yield")
+        #expect(claude.queries.first?.context == nil)
     }
 
     @Test func escapeClosesTheWindowAndCancelsTheLookup() async {
@@ -99,7 +119,7 @@ struct LookupWindowControllerTests {
         let controller = self.test.makeLookupWindow()
         defer { controller.window.close() }
         await controller.lookUp("yield")?.value
-        controller.perform(.copy(section: 0))
+        controller.perform(.copy(section: 0, part: .all))
         #expect(self.test.pasteboard.writtenStrings == ["Rendite: Ertrag"])
         #expect(self.test.pasteboard.clearCount == 1)
     }
@@ -107,9 +127,9 @@ struct LookupWindowControllerTests {
     @Test func copyWithoutResultsWritesNothing() async {
         let controller = self.test.makeLookupWindow()
         defer { controller.window.close() }
-        controller.perform(.copy(section: 0))
+        controller.perform(.copy(section: 0, part: .all))
         await controller.lookUp("yield")?.value
-        controller.perform(.copy(section: 5))
+        controller.perform(.copy(section: 5, part: .all))
         #expect(self.test.pasteboard.writtenStrings.isEmpty == true)
     }
 
@@ -144,6 +164,5 @@ struct LookupWindowControllerTests {
         let controller = self.test.makeLookupWindow()
         #expect(controller.settingsButton.accessibilityLabel() == "Settings…")
         #expect(controller.settingsButton.target === controller)
-        #expect(controller.termView.nextKeyView === controller.contextView)
     }
 }

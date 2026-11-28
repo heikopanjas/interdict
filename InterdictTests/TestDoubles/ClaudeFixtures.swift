@@ -18,10 +18,10 @@ enum ClaudeFixtures {
         return String(decoding: data, as: UTF8.self)
     }
 
-    static let finance = ["sense": "finance", "translation": "Rendite", "explanation": "Der Ertrag einer Geldanlage."]
-    static let agriculture = ["sense": "agriculture", "translation": "Ernte", "explanation": "Die Menge, die ein Feld hervorbringt."]
-    static let yielding = ["sense": "giving way", "translation": "nachgeben", "explanation": "Einem Druck nachgeben."]
-    static let traffic = ["sense": "traffic", "translation": "Vorfahrt gewähren", "explanation": "Anderen den Vortritt lassen."]
+    static let finance = ["sense": "finance", "translation": "Rendite", "definition": "Der Ertrag einer Geldanlage."]
+    static let agriculture = ["sense": "agriculture", "translation": "Ernte", "definition": "Die Menge, die ein Feld hervorbringt."]
+    static let yielding = ["sense": "giving way", "translation": "nachgeben", "definition": "Einem Druck nachgeben."]
+    static let traffic = ["sense": "traffic", "translation": "Vorfahrt gewähren", "definition": "Anderen den Vortritt lassen."]
 
     static let paired = Self.message(answer: Self.answer(senses: [Self.finance, Self.agriculture]))
 

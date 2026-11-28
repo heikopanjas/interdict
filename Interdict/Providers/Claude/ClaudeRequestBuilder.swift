@@ -24,7 +24,7 @@ internal struct ClaudeRequestBuilder: Sendable {
             "max_tokens": .integer(self.configuration.maxTokens),
             "output_config": .object([
                 "effort": .string(self.configuration.effort),
-                "format": .object(["type": .string("json_schema"), "schema": ClaudeSchema.schema(for: query.tasks)])
+                "format": .object(["type": .string("json_schema"), "schema": ClaudeSchema.schema(for: query.tasks, textKind: query.textKind)])
             ]),
             "system": .string(ClaudePrompt.system),
             "messages": .array([.object(["role": .string("user"), "content": .string(lookup)])])
@@ -42,6 +42,7 @@ internal struct ClaudeRequestBuilder: Sendable {
         }
         var lookup: [String: JSONValue] = [
             "text": .string(query.text),
+            "text_kind": .string(query.textKind.rawValue),
             "source_language": .string(query.sourceLanguage.rawValue),
             "tasks": .array(tasks),
             "translation_language": .string(query.translationLanguage.rawValue),

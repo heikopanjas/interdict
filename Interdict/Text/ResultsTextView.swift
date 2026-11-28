@@ -21,8 +21,16 @@ internal final class ResultsTextView: NSTextView {
         return view
     }
 
+    /// Replaces the results and returns to their start, so new results never open scrolled to their end.
     internal func show(_ text: NSAttributedString) -> Void {
         self.textStorage?.setAttributedString(text)
+        // TextKit 2 lays out lazily and corrects the scroll position as it measures more text. Laying out everything first keeps
+        // the results at their start.
+        if let textLayoutManager = self.textLayoutManager {
+            textLayoutManager.ensureLayout(for: textLayoutManager.documentRange)
+        }
+        self.setSelectedRange(NSRange(location: 0, length: 0))
+        self.scroll(.zero)
     }
 
     /// A read-only text view would otherwise swallow Escape, so it closes the window like the input views do.

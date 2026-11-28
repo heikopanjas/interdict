@@ -32,10 +32,18 @@ struct AccessibilitySelectionSourceTests {
         #expect(self.source.readSelection() == result)
     }
 
-    @Test(arguments: [(AXError.attributeUnsupported, SelectionResult.unreadable), (.noValue, .noSelection)])
-    func selectionErrorsAreMapped(error: AXError, result: SelectionResult) {
+    @Test(arguments: [AXError.attributeUnsupported, .noValue])
+    func missingSelectedTextWithoutRangeIsUnreadable(error: AXError) {
+        self.fake.selectionError = error
+        #expect(self.source.readSelection() == .unreadable)
+        #expect(self.fake.requestedAttributes.last == kAXSelectedTextRangeAttribute)
+    }
+
+    @Test(arguments: [(AXError.cannotComplete, SelectionResult.unreadable), (.apiDisabled, .permissionDenied)])
+    func otherSelectionErrorsSkipTheRange(error: AXError, result: SelectionResult) {
         self.fake.selectionError = error
         #expect(self.source.readSelection() == result)
+        #expect(self.fake.requestedAttributes.contains(kAXSelectedTextRangeAttribute) == false)
     }
 
     @Test func missingFocusedElementIsUnreadable() {
@@ -48,14 +56,56 @@ struct AccessibilitySelectionSourceTests {
         #expect(self.source.readSelection() == .unreadable)
     }
 
-    @Test func selectionThatIsNotTextIsUnreadable() {
+    @Test(arguments: ["", "  \n "])
+    func emptySelectionWithAnEmptyRangeIsNoSelection(text: String) {
+        self.fake.selectedValue = text as CFString
+        self.fake.reportRange(length: 0)
+        #expect(self.source.readSelection() == .noSelection)
+    }
+
+    @Test func selectionThatIsNotTextFallsBackToTheRange() {
         self.fake.selectedValue = 42 as CFNumber
+        self.fake.reportRange(length: 5)
+        self.fake.stringForRangeValue = "yield" as CFString
+        #expect(self.source.readSelection() == .text("yield"))
+        #expect(self.fake.requestedAttributes.last == kAXStringForRangeParameterizedAttribute)
+    }
+
+    @Test func rangeOnlyAppsShareTheirSelection() {
+        self.fake.selectionError = .noValue
+        self.fake.reportRange(length: 4)
+        self.fake.stringForRangeValue = "bond" as CFString
+        #expect(self.source.readSelection() == .text("bond"))
+    }
+
+    @Test func rangeWithoutValueIsUnreadable() {
+        self.fake.selectionError = .noValue
+        self.fake.rangeError = .success
+        self.fake.rangeValue = nil
         #expect(self.source.readSelection() == .unreadable)
     }
 
-    @Test(arguments: ["", "  \n "])
-    func emptySelectionIsNoSelection(text: String) {
-        self.fake.selectedValue = text as CFString
+    @Test func rangeThatIsNotARangeIsUnreadable() {
+        self.fake.selectionError = .noValue
+        self.fake.rangeError = .success
+        self.fake.rangeValue = "not a range" as CFString
+        #expect(self.source.readSelection() == .unreadable)
+        var point = CGPoint(x: 1, y: 2)
+        self.fake.rangeValue = AXValueCreate(.cgPoint, &point)
+        #expect(self.source.readSelection() == .unreadable)
+    }
+
+    @Test func failedStringForRangeIsUnreadable() {
+        self.fake.selectionError = .noValue
+        self.fake.reportRange(length: 4)
+        self.fake.stringForRangeError = .cannotComplete
+        #expect(self.source.readSelection() == .unreadable)
+    }
+
+    @Test func blankStringForRangeIsNoSelection() {
+        self.fake.selectionError = .noValue
+        self.fake.reportRange(length: 2)
+        self.fake.stringForRangeValue = "  " as CFString
         #expect(self.source.readSelection() == .noSelection)
     }
 }

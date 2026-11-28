@@ -2,7 +2,7 @@
 
 ## Product goal
 
-Interdict is a native macOS app that translates and explains selected text when the user presses a global keyboard shortcut. It is designed for individual words, technical terms, idioms, and short phrases. A compact lookup window shows the results. The user chooses the translation and definition providers independently.
+Interdict is a native macOS app that translates and explains selected text when the user presses a global keyboard shortcut. It is designed for individual words, technical terms, idioms, and short phrases, and it also translates passages. Text with a line break or more than eight words counts as a passage: it gets a translation and a two-to-three-sentence summary. Shorter text counts as a term: it gets a translation and a definition, with up to three senses. Claude lookups accept up to 12,000 characters. Longer text is not sent, and the window says so, as it does when Claude's answer reaches the output limit. A compact lookup window shows the results. The user chooses the translation and definition providers independently.
 
 ## Requirements and starting assumptions
 
@@ -13,7 +13,7 @@ Interdict is a native macOS app that translates and explains selected text when 
 | Required | Let the user choose whether Interdict launches at login. Default to off. |
 | Required | Let the user choose a global lookup shortcut in Settings. Use Sindre Sorhus's **KeyboardShortcuts** package and its native AppKit recorder. |
 | Required | Independently selectable translation and definition providers. Use one request when both selections refer to the same provider and it supports a combined lookup. |
-| Starting assumption | Swift 6, macOS 15 or later, and an AppKit lookup panel centered on the screen at one third of its width and height. The first release is intended for personal use. |
+| Starting assumption | Swift 6, macOS 15 or later, and an AppKit lookup panel centered on the screen at half of its width and height. The first release is intended for personal use. |
 | Starting assumption | German and English are the initial language options. The source language defaults to automatic. German is the initial choice for translation and explanation. |
 | Starting assumption | Claude Haiku 5.5 provides both capabilities. The local macOS dictionary is a second definition provider. |
 
@@ -21,9 +21,9 @@ Interdict is a native macOS app that translates and explains selected text when 
 
 1. The user selects a term in the active app and presses the global shortcut.
 2. Interdict captures the selection before activating its own window. It displays the captured text and starts the lookup.
-3. The window shows each result with its source. Results are selectable and copyable. Escape closes the lookup window.
+3. The window shows the looked-up text once, in the input field. The field shows two whole lines. While it is not being edited, longer text shows as the whole words that fit, followed by an ellipsis, and a click into the field brings back the full text, which every lookup uses. The window shows and each result as labelled blocks without the provider's name. A term shows a TRANSLATION block, then a DEFINITION block. A passage shows a SUMMARY block, then a TRANSLATION block. With several senses, both blocks number them alike, so each translation pairs with its definition. Each block label has its own COPY link. Results are selectable and copyable. Escape closes the lookup window.
 4. If Interdict cannot read a selection, it opens the window with a focused input field and a brief explanation. The user can type or paste text and press Return. Empty input leaves the app waiting for text.
-5. The user can supply an optional context sentence and rerun the lookup. Interdict sends that text only when the user initiates a lookup and only to the selected providers that support context.
+5. The lookup window has no context sentence field. The lookup layers still accept an optional context, so automatic context capture can use it later. Any context goes only to the selected providers that support it.
 
 Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveals the lookup window for manual entry. The app's standard menu offers **New Lookup**, **Settings…**, and **Quit Interdict**. The lookup window also offers **Settings…**, so the user can reach Settings when the Dock icon is hidden. Keep Interdict running and the global shortcut active when its windows are closed. Provide a way to quit from Settings when the regular app menu is unavailable.
 
@@ -39,6 +39,8 @@ Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveal
 | **Languages** | Choose Auto, German, or English for the source. Choose the translation target and explanation language independently. |
 | **Claude API Key** | Enter, replace, or remove the key. Both Claude capabilities share this configuration. |
 | **Accessibility** | Display permission status and offer an action to open the macOS permission flow. |
+| **Clipboard Fallback** | On by default. When Interdict cannot determine a selection, it looks up the plain text on the clipboard. |
+| **Copy Selection Fallback** | Off by default. When on, apps that do not share their selection through Accessibility get a ⌘C copy, and the previous clipboard contents are restored. |
 
 ### Dock visibility and login behavior
 
@@ -51,7 +53,10 @@ Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveal
 
 - Read the focused accessibility element via `kAXFocusedUIElementAttribute` and the selected text via `kAXSelectedTextAttribute`. Check trust using `AXIsProcessTrustedWithOptions`. Trigger the permission prompt only through a user action.
 - Handle denied permission, an empty selection, unsupported attributes, and an unresponsive source app by showing manual input. Bound the time spent waiting for the source app and keep the UI responsive.
-- The global shortcut reads only the explicit selection. In version 1, the user supplies any sentence context manually. Lookup leaves the clipboard untouched. An explicit **Copy** action writes the selected result.
+- The global shortcut reads only the explicit selection. Version 1 sends no sentence context. An explicit **Copy** action writes the selected result.
+- When the selected text is missing, Interdict also reads the selected range and the text in it. Some apps expose only that. An empty range means nothing is selected. A missing range means the app does not share its selection, and the hint says so.
+- By default, lookup leaves the clipboard untouched. The **Copy Selection Fallback** setting, off by default, lets Interdict copy the selection with ⌘C in apps that do not share it, such as some terminals. Interdict waits until the shortcut's modifier keys are released, reads the copied text, and restores the previous clipboard contents right away. When the app copies nothing, the clipboard stays untouched.
+- When Interdict cannot determine a selection, it looks up the plain text already on the clipboard instead. The **Clipboard Fallback** setting, on by default, controls this. It reads the clipboard without changing it, and it does not apply when Accessibility access is missing, so the hint asking for that access stays visible.
 - Send both capabilities the same original text and, where supported, the same supplied context. Strip surrounding whitespace as needed and preserve casing, punctuation, and internal whitespace.
 
 ## Provider routing and results
@@ -64,7 +69,7 @@ At the start of a lookup, snapshot the selected providers and the input. The coo
 | Different providers, or no combined capability | Run both tasks independently and in parallel. Show each result as it becomes available. Each task retains its own loading, success, no-match, or error state. |
 | A provider returns no match | Show that result in the relevant section, together with the selected source. |
 
-The definition always concerns the **original term**, even when the explanation is in another language. Display results from independent requests in their own sections with their own source labels. Model output is labeled as an explanation. The local dictionary displays the returned entry as plain text.
+The definition always concerns the **original term**, even when the explanation is in another language. Display results from independent requests in their own sections. Claude's output is labeled as a definition for terms and a summary for passages. Dictionary output is always a definition. The local dictionary displays the returned entry as plain text.
 
 With context, Claude should choose the sense that fits the sentence and explain it briefly. Without context, Claude can provide up to three common senses for an ambiguous term, with a translation and explanation for each sense when both tasks are requested. Allow it to signal uncertainty or no match.
 
@@ -115,9 +120,10 @@ xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform
 | Toggle **Launch at Login** | The installed app starts on the next login when enabled and macOS has approved it. With the setting off, it does not start via login-item registration. Check both with macOS window restoration disabled and verify that hiding the Dock icon does not affect login registration. |
 | System Settings changes the login item | Returning to Interdict reflects the actual macOS status. Approval-required and failed registration states are visible. |
 | Press the shortcut with text selected in TextEdit | The selected text appears in the lookup window. The original selection and clipboard are preserved. |
+| Copy Selection Fallback on, text selected in a terminal that hides its selection | The selected text appears in the lookup window, and the clipboard holds its previous contents again. |
 | No selection, denied accessibility permission, or incompatible source app | Manual input opens with a relevant hint. No provider request starts until the user supplies text and submits it. |
-| Claude selected for both tasks | One HTTP request per lookup. Test `yield` with and without context. In “The bond yields 4%.” the app shows the financial sense. |
-| Claude for translation, macOS Dictionary for definition | One Claude request for translation only. The dictionary receives the original term. Each result shows its source. |
+| Claude selected for both tasks | One HTTP request per lookup. `yield` shows up to three senses, each with its translation and explanation. |
+| Claude for translation, macOS Dictionary for definition | One Claude request for translation only. The dictionary receives the original term. The sections are titled Translation and Definition. |
 | Provider fails or finds no match | The other provider can complete and display its result. The selected providers remain in effect. |
 | Two rapid lookups | A late result from the first lookup cannot overwrite the second. |
 | Change preferences and relaunch | Provider and language settings persist. The API key can be retrieved from the Keychain, replaced, and removed. |

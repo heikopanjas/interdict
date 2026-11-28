@@ -2,8 +2,8 @@ import Foundation
 
 /// An action offered as a link inside the results text.
 internal enum ResultsAction: Equatable, Sendable {
-    /// Copies the plain text of the section at this index.
-    case copy(section: Int)
+    /// Copies the plain text of one part of the section at this index.
+    case copy(section: Int, part: SectionPart)
     /// Runs the visible input again.
     case retry
     case openSettings
@@ -14,8 +14,8 @@ internal enum ResultsAction: Equatable, Sendable {
     /// The link value stored in the attributed string.
     internal var link: String {
         switch self {
-            case .copy(let section):
-                return "\(Self.scheme)://copy?section=\(section)"
+            case .copy(let section, let part):
+                return "\(Self.scheme)://copy?section=\(section)&part=\(part.rawValue)"
             case .retry:
                 return "\(Self.scheme)://retry"
             case .openSettings:
@@ -55,7 +55,11 @@ internal enum ResultsAction: Equatable, Sendable {
                 guard let index = section.flatMap({ Int($0) }) else {
                     return nil
                 }
-                self = .copy(section: index)
+                let partName = components.queryItems?.first { $0.name == "part" }?.value
+                guard let part = partName.flatMap({ SectionPart(rawValue: $0) }) else {
+                    return nil
+                }
+                self = .copy(section: index, part: part)
             case "retry":
                 self = .retry
             case "open-settings":

@@ -10,9 +10,20 @@ final class AccessibilityFake: @unchecked Sendable {
     var focusedValue: CFTypeRef? = AXUIElementCreateApplication(getpid())
     var selectionError = AXError.success
     var selectedValue: CFTypeRef? = "yield" as CFString
+    var rangeError = AXError.attributeUnsupported
+    var rangeValue: CFTypeRef?
+    var stringForRangeError = AXError.success
+    var stringForRangeValue: CFTypeRef? = "yield" as CFString
     private(set) var trustOptions: [NSDictionary?] = []
     private(set) var timeouts: [Float] = []
     private(set) var requestedAttributes: [String] = []
+
+    /// Makes the app report a selected range of the given length.
+    func reportRange(length: Int) {
+        var range = CFRange(location: 0, length: length)
+        self.rangeError = .success
+        self.rangeValue = AXValueCreate(.cfRange, &range)
+    }
 
     var api: AccessibilityAPI {
         return AccessibilityAPI(
@@ -29,8 +40,17 @@ final class AccessibilityFake: @unchecked Sendable {
                     value.pointee = self.focusedValue
                     return self.focusError
                 }
+                if attribute as String == kAXSelectedTextRangeAttribute {
+                    value.pointee = self.rangeValue
+                    return self.rangeError
+                }
                 value.pointee = self.selectedValue
                 return self.selectionError
+            },
+            copyParameterizedAttributeValue: { _, attribute, _, value in
+                self.requestedAttributes.append(attribute as String)
+                value.pointee = self.stringForRangeValue
+                return self.stringForRangeError
             },
             setMessagingTimeout: { _, timeout in
                 self.timeouts.append(timeout)

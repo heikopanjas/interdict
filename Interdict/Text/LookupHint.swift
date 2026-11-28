@@ -8,6 +8,8 @@ internal enum LookupHint: Equatable, Sendable {
     case permissionDenied
     /// The active app does not expose its selection.
     case unreadableSelection
+    /// The active app neither exposes its selection nor copies it.
+    case copyFailed
     /// The user pressed Return with nothing typed.
     case emptyInput
 }

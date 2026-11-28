@@ -21,7 +21,7 @@ Key features:
 - Global lookup shortcut, recorded by the user with the KeyboardShortcuts package
 - Translation and definition providers selected independently. The first providers are Claude (both tasks) and the local macOS Dictionary (definitions only)
 - A single combined request when one provider handles both tasks
-- Manual input when no selection can be read, plus an optional context sentence to pick the right sense
+- Manual input when no selection can be read
 - Dock app with a setting to hide the Dock icon, and an optional login item
 - German and English to start, with automatic source language detection
 
@@ -126,9 +126,9 @@ When initializing a session or analyzing the workspace, refer to instruction fil
       plutil -insert DerivedDataCustomLocation -string .build "$S"
   ```
 
-- Typography is a core part of the product. The lookup results and the input and context fields are TextKit 2 text views, created with `NSTextView(usingTextLayoutManager: true)` or an explicit `NSTextLayoutManager` and `NSTextContentStorage` stack. The input views submit on Return, as the spec requires
+- Typography is a core part of the product. The lookup results and the term input field are TextKit 2 text views, created with `NSTextView(usingTextLayoutManager: true)` or an explicit `NSTextLayoutManager` and `NSTextContentStorage` stack. The input views submit on Return, as the spec requires
 - The interface is clean and simple, without distractions. Show only what the current lookup needs
-- The lookup window opens centered on the screen with the mouse pointer, at one third of that screen's visible width and height (`NSScreen.visibleFrame`)
+- The lookup window opens centered on the screen with the mouse pointer, at half of that screen's visible width and height (`NSScreen.visibleFrame`)
 - Fonts start as system fonts. Resolve every font through one font provider protocol, so a bundled typeface can replace them later without touching views or formatters
 - The macOS Dictionary entry stays plain text, as the spec requires, set with the shared fonts, line spacing, and hyphenation
 - Never touch `NSTextView.layoutManager`, `NSTextContainer.layoutManager`, or any other TextKit 1 API. One access silently switches that view to TextKit 1 for good. Tests observe `NSTextView.willSwitchToNSLayoutManagerNotification` and fail if it fires
@@ -157,6 +157,8 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - GitHub Actions on `macos-26` in `.github/workflows/`. `build.yml` builds a signed Developer ID app for `develop` and `feature/**` and creates a prerelease. `release.yml` also notarizes for `main` and creates the `v<VERSION>` release, refusing to overwrite an existing tag
 - Each workflow runs `xcodegen generate` before any `xcodebuild` call, runs the tests ad-hoc signed without signing secrets, and fails when coverage of the app target is below 100%
 - Tests always run ad-hoc signed, locally too, with `CODE_SIGN_IDENTITY=-`, empty `DEVELOPMENT_TEAM`, empty `PROVISIONING_PROFILE_SPECIFIER`, empty `CODE_SIGN_ENTITLEMENTS`, and `ENABLE_HARDENED_RUNTIME=NO`. macOS refuses to launch an app with `keychain-access-groups` but no matching profile, and the tests never use the real keychain anyway
+- Test builds use their own products folder, `.build/TestProducts`, so the ad-hoc signed test host never replaces the signed Debug app at `.build/Products/Debug`. Both share the bundle ID, and macOS ties the Accessibility permission to the signature, so a replaced app silently loses the permission
+- Tests never call the real Accessibility trust check, so the ad-hoc test host never gets a privacy entry of its own that the user could mistake for Interdict's
 - Sparkle updates come later, after the first version of the app is done. Token Torch's `release.yml` shows the appcast and GitHub Pages setup to copy then
 - Signing secrets: `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_PROVISIONING_PROFILE_BASE64`, plus `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, and `APPSTORE_CONNECT_KEY_P8_BASE64` for notarization. The team ID is not a secret
 
@@ -172,9 +174,21 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - The Keychain adapter talks to `SecItem` through a protocol, so tests run against a substitute and never need a signed build or the real keychain
 - Never show or log more than the last four characters of the key. Reject Claude subscription tokens (`sk-ant-oat…`) before sending a request, because the Messages API refuses them
 - Never log API keys, selected text, context sentences, or raw provider responses
-- A lookup never touches the clipboard. Only an explicit **Copy** action writes to the pasteboard
+- `DiagnosticLog.selection` (subsystem `com.panjas.interdict`, category `selection`) records the steps of selection capture: Accessibility error codes, the selected range length, the result kind, and the copy fallback's outcome. Entries carry codes and booleans only. Read them with `/usr/bin/log show --last 10m --predicate 'subsystem == "com.panjas.interdict"'`
+- When no selection can be determined, the clipboard fallback (on by default) looks up the plain text already on the clipboard. It only reads, and it skips the case of missing Accessibility access
+- Safari ignores the synthetic ⌘C, so Safari selections reach Interdict through Accessibility or the clipboard fallback only
+- Synthetic ⌘C events carry the character "c" as well as the key code, because some apps, such as Ghostty, match shortcuts by character
+- A lookup leaves the clipboard untouched, except for the opt-in copy fallback. That fallback presses ⌘C only in apps that do not share their selection through Accessibility, and restores the previous clipboard contents right after reading the copy. An explicit **Copy** action writes to the pasteboard
+- Tests of the copy fallback use a private named pasteboard and a fake keyboard. Posting events from tests is limited to a null event, which carries no key
 - Put selected text and context into the Claude prompt as input data, never as instructions
-- Send the context sentence only when the user starts a lookup, and only to the selected providers that support context
+- The lookup window has no context field. The lookup layers keep optional context support for future automatic context capture, and any context goes only to providers that support it
+- The input field is exactly two lines tall. While it is not being edited, longer text shows as the whole words that fit plus "…" (`TextTruncation`), and focus leaves the field so that version stays visible. A click restores the full text, and lookups always use the full text
+- `TextKind` classifies the input before the request: a line break or more than `TextKind.maximumTermWords` (8) words make a passage, which gets one sense with a translation and a summary. Everything shorter is a term, which gets up to three senses with translations and definitions. The request tells Claude the kind in `text_kind`
+- Claude's answer fields are named after their content: `translation` plus `definition` for a term, `translation` plus `summary` for a passage. The prompt says each field holds only its own text, with no heading or comment. A generic `explanation` field let Claude swap translation and summary
+- Claude requests use `max_tokens` 16,384 and a 120-second timeout. Text over `ClaudeConfiguration.maximumTextLength` (12,000 characters) is not sent and shows `textTooLong`, and an answer that stops at `max_tokens` shows `answerTooLong`. A 6,700-character passage used about 6,500 output tokens including thinking
+- Results are labelled blocks: TRANSLATION then DEFINITION for a term, SUMMARY then TRANSLATION for a passage. Several senses are numbered alike in both blocks, a single sense is neither numbered nor indented, and each block label has its own COPY link for that block
+- `ResultsTextView.show` lays out the whole text with TextKit 2 before scrolling to the top, because lazy layout otherwise moves the scroll position after the scroll
+- The results never repeat the looked-up text, which the input field already shows. Section labels name the kind of result only, never the provider
 - Trigger the Accessibility permission prompt only from a user action
 - Notarization happens only in `build.sh --release --notarize` and the GitHub Actions workflows. Certificates, provisioning profiles, passwords, and API keys never enter the repository
 

@@ -8,82 +8,130 @@ struct ResultsFormatterTests {
     let formatter = ResultsFormatter(typography: Typography())
     static let finance = Sense(label: "finance", translation: "Rendite", explanation: "Der Ertrag einer Anlage.")
     static let farming = Sense(label: "farming", translation: "Ernte", explanation: "Die Menge, die geerntet wird.")
+    static let passageText = "One two three four five six seven eight nine"
 
     func state(_ sections: [LookupSection], request: LookupRequest = .testing()) -> LookupState {
         return LookupState(request: request, sections: sections)
     }
 
-    @Test func termComesFirstAndCarriesTheSourceLanguage() {
-        let request = LookupRequest(
-            input: LookupRequest.testing().input, sourceLanguage: .english, translationLanguage: .german, explanationLanguage: .german,
-            translationProvider: .claude, definitionProvider: .claude)
-        let text = self.formatter.format(self.state([], request: request))
-        #expect(text.string == "yield\n")
-        #expect(text.attributes(of: "yield")?[Typography.languageAttribute] as? String == "en")
-        #expect((text.attributes(of: "yield")?[.font] as? NSFont)?.pointSize == 22)
+    func style(_ text: NSAttributedString, _ fragment: String) throws -> NSParagraphStyle {
+        return try #require(text.attributes(of: fragment)?[.paragraphStyle] as? NSParagraphStyle)
     }
 
-    @Test func automaticSourceLanguageLeavesTheTermUntagged() {
-        let text = self.formatter.format(self.state([]))
-        #expect(text.attributes(of: "yield")?[Typography.languageAttribute] == nil)
-    }
-
-    @Test func loadingSectionShowsItsLabelAndStatusWithoutCopy() {
-        let text = self.formatter.format(self.state([LookupSection(kind: .combined, provider: .claude, state: .loading)]))
-        #expect(text.string.contains("TRANSLATION AND EXPLANATION · CLAUDE") == true)
-        #expect(text.string.contains("Looking up…") == true)
-        #expect(text.linkedActions.isEmpty == true)
-    }
-
-    @Test func combinedSensesPairTranslationAndExplanation() {
+    @Test func termShowsNumberedTranslationsThenMatchingDefinitions() {
         let section = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([Self.finance, Self.farming], uncertain: false)))
         let text = self.formatter.format(self.state([section]))
-        #expect(text.string.contains("1\tRendite  finance\n\tDer Ertrag einer Anlage.\n") == true)
-        #expect(text.string.contains("2\tErnte  farming\n\tDie Menge, die geerntet wird.\n") == true)
+        #expect(
+            text.string
+                == "TRANSLATION  •  COPY\n1\tRendite  finance\n2\tErnte  farming\n"
+                + "DEFINITION  •  COPY\n1\tDer Ertrag einer Anlage.\n2\tDie Menge, die geerntet wird.\n")
+        #expect(text.linkedActions == [.copy(section: 0, part: .translations), .copy(section: 0, part: .definitions)])
         #expect(text.attributes(of: "Rendite")?[Typography.languageAttribute] as? String == "de")
         #expect(text.attributes(of: "Der Ertrag")?[Typography.languageAttribute] as? String == "de")
-        #expect((text.attributes(of: "Rendite")?[.paragraphStyle] as? NSParagraphStyle)?.headIndent == Typography.senseIndent)
-        #expect(text.linkedActions == [.copy(section: 0)])
-        #expect(text.string.contains("not sure") == false)
     }
 
-    @Test func singleSenseHidesItsLabelAndUncertaintyIsNoted() {
-        let section = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([Self.finance], uncertain: true)))
+    @Test func passageShowsTheSummaryBeforeTheTranslation() {
+        let sense = Sense(label: "passage", translation: "Erster Absatz.\n\n  Zweiter Absatz.\n", explanation: "Kurz gesagt.")
+        let section = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([sense], uncertain: false)))
+        let text = self.formatter.format(self.state([section], request: .testing(text: Self.passageText)))
+        #expect(text.string == "SUMMARY  •  COPY\nKurz gesagt.\nTRANSLATION  •  COPY\nErster Absatz.\nZweiter Absatz.\n")
+        #expect(text.linkedActions == [.copy(section: 0, part: .definitions), .copy(section: 0, part: .translations)])
+    }
+
+    @Test func passageTranslationReadsLikeTheSummaryWhileTermTranslationsStandOut() {
+        let sense = Sense(label: "passage", translation: "Der übersetzte Absatz.", explanation: "Kurz gesagt.")
+        let passage = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([sense], uncertain: false)))
+        let passageText = self.formatter.format(self.state([passage], request: .testing(text: Self.passageText)))
+        let summaryFont = passageText.attributes(of: "Kurz gesagt.")?[.font] as? NSFont
+        #expect(passageText.attributes(of: "Der übersetzte Absatz.")?[.font] as? NSFont == summaryFont)
+        #expect(passageText.attributes(of: "Der übersetzte Absatz.")?[Typography.languageAttribute] as? String == "de")
+
+        let term = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([Self.finance], uncertain: false)))
+        let termText = self.formatter.format(self.state([term]))
+        #expect((termText.attributes(of: "Rendite")?[.font] as? NSFont)?.pointSize == 17)
+    }
+
+    @Test func singleSenseIsNeitherNumberedNorIndented() throws {
+        let section = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([Self.finance], uncertain: false)))
         let text = self.formatter.format(self.state([section]))
         #expect(text.string.contains("finance") == false)
-        #expect(text.string.contains("Claude is not sure about this answer.") == true)
+        #expect(try self.style(text, "Rendite").headIndent == 0)
     }
 
-    @Test func translationWithoutExplanationIsOneLine() {
-        let sense = Sense(label: "finance", translation: "Rendite", explanation: nil)
-        let section = LookupSection(kind: .translation, provider: .claude, state: .loaded(.senses([sense], uncertain: false)))
+    @Test func labelsAreSmallAndSeparatedFromEachOther() throws {
+        let section = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([Self.finance, Self.farming], uncertain: true)))
         let text = self.formatter.format(self.state([section]))
-        #expect(text.string.hasSuffix("TRANSLATION · CLAUDE   Copy\n1\tRendite\n") == true)
+        #expect(try self.style(text, "TRANSLATION").paragraphSpacingBefore == 0)
+        #expect(try self.style(text, "DEFINITION").paragraphSpacingBefore == Typography.sectionSpacing)
+        #expect((text.attributes(of: "TRANSLATION")?[.font] as? NSFont)?.pointSize == 10)
+        #expect(try self.style(text, "Ernte").paragraphSpacingBefore == Typography.withinSenseSpacing)
+        #expect(try self.style(text, "Rendite").headIndent == Typography.senseIndent)
+        #expect(try self.style(text, "Claude is not sure").paragraphSpacingBefore == Typography.senseSpacing)
     }
 
-    @Test func explanationWithoutTranslationStartsOnTheNumberLine() {
-        let sense = Sense(label: "finance", translation: nil, explanation: "Der Ertrag einer Anlage.")
-        let section = LookupSection(kind: .definition, provider: .claude, state: .loaded(.senses([sense], uncertain: false)))
-        let text = self.formatter.format(self.state([section]))
-        #expect(text.string.contains("EXPLANATION · CLAUDE") == true)
-        #expect(text.string.hasSuffix("1\tDer Ertrag einer Anlage.\n") == true)
+    @Test func copyLinkIsAsSmallAsTheLabelWhileOtherActionsStayReadable() {
+        let sections = [
+            LookupSection(kind: .translation, provider: .claude, state: .loaded(.senses([Self.finance], uncertain: false))),
+            LookupSection(kind: .definition, provider: .claude, state: .failed(.networkUnavailable))
+        ]
+        let text = self.formatter.format(self.state(sections))
+        #expect((text.attributes(of: "COPY")?[.font] as? NSFont)?.pointSize == 10)
+        #expect(text.attributes(of: "COPY")?[.foregroundColor] as? NSColor == .controlAccentColor)
+        #expect(text.attributes(of: "COPY")?[.kern] as? CGFloat == Typography.labelTracking)
+        #expect(text.attributes(of: "•")?[.foregroundColor] as? NSColor == .secondaryLabelColor)
+        #expect((text.attributes(of: "Try Again")?[.font] as? NSFont)?.pointSize == 13)
     }
 
-    @Test func dictionaryEntryIsShownAsPlainText() {
-        let entry = "yield | jiːld |\nverb: produce or provide"
-        let section = LookupSection(kind: .definition, provider: .macOSDictionary, state: .loaded(.entry(entry)))
-        let text = self.formatter.format(self.state([section]))
-        #expect(text.string.contains("DEFINITION · MACOS DICTIONARY") == true)
-        #expect(text.string.hasSuffix(entry + "\n") == true)
-        #expect((text.attributes(of: "verb")?[.paragraphStyle] as? NSParagraphStyle)?.usesDefaultHyphenation == true)
+    @Test func separateProvidersShowTranslationThenDefinitionForTerms() {
+        let sections = [
+            LookupSection(
+                kind: .translation, provider: .claude,
+                state: .loaded(.senses([Sense(label: "finance", translation: "Rendite", explanation: nil)], uncertain: false))),
+            LookupSection(kind: .definition, provider: .macOSDictionary, state: .loaded(.entry("yield | noun | the return")))
+        ]
+        let text = self.formatter.format(self.state(sections))
+        #expect(text.string == "TRANSLATION  •  COPY\nRendite\nDEFINITION  •  COPY\nyield | noun | the return\n")
+        #expect(text.linkedActions == [.copy(section: 0, part: .translations), .copy(section: 1, part: .all)])
+    }
+
+    @Test func separateProvidersShowTheSummaryFirstForPassages() {
+        let sections = [
+            LookupSection(kind: .translation, provider: .claude, state: .loading),
+            LookupSection(
+                kind: .definition, provider: .claude,
+                state: .loaded(.senses([Sense(label: "passage", translation: nil, explanation: "Kurz.")], uncertain: false)))
+        ]
+        let text = self.formatter.format(self.state(sections, request: .testing(text: Self.passageText)))
+        #expect(text.string == "SUMMARY  •  COPY\nKurz.\nTRANSLATION\nLooking up…\n")
+    }
+
+    @Test(arguments: [
+        (SectionKind.combined, ProviderID.claude, TextKind.term, "TRANSLATION AND DEFINITION"),
+        (.combined, .claude, .passage, "SUMMARY AND TRANSLATION"),
+        (.definition, .claude, .term, "DEFINITION"), (.definition, .claude, .passage, "SUMMARY"),
+        (.definition, .macOSDictionary, .passage, "DEFINITION"),
+        (.translation, .claude, .passage, "TRANSLATION")
+    ])
+    func loadingSectionsShowTheirTitle(kind: SectionKind, provider: ProviderID, textKind: TextKind, title: String) {
+        let request = LookupRequest.testing(text: (textKind == .term) ? "yield" : Self.passageText)
+        let text = self.formatter.format(self.state([LookupSection(kind: kind, provider: provider, state: .loading)], request: request))
+        #expect(text.string == title + "\nLooking up…\n")
+        #expect(text.linkedActions.isEmpty == true)
     }
 
     @Test(arguments: [ProviderOutcome.noMatch, .senses([], uncertain: false)])
     func noMatchIsSaidPlainly(outcome: ProviderOutcome) {
         let section = LookupSection(kind: .definition, provider: .macOSDictionary, state: .loaded(outcome))
         let text = self.formatter.format(self.state([section]))
-        #expect(text.string.hasSuffix("No match.\n") == true)
-        #expect(text.linkedActions.isEmpty == true)
+        #expect(text.string == "DEFINITION\nNo match.\n")
+    }
+
+    @Test func dictionaryEntryIsShownAsPlainText() throws {
+        let entry = "yield | jiːld |\nverb: produce or provide"
+        let section = LookupSection(kind: .definition, provider: .macOSDictionary, state: .loaded(.entry(entry)))
+        let text = self.formatter.format(self.state([section]))
+        #expect(text.string.hasSuffix(entry + "\n") == true)
+        #expect(try self.style(text, "verb").usesDefaultHyphenation == true)
     }
 
     @Test func failureShowsItsMessageAndAction() {
@@ -97,12 +145,20 @@ struct ResultsFormatterTests {
         #expect(text.linkedActions == [.openSettings])
     }
 
-    @Test func plainTextOfASectionIsWhatCopyWrites() {
+    @Test func plainTextOfAPartIsWhatCopyWrites() {
         let senses = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([Self.finance, Self.farming], uncertain: false)))
-        #expect(self.formatter.plainText(of: senses) == "Rendite: Der Ertrag einer Anlage.\nErnte: Die Menge, die geerntet wird.")
+        #expect(self.formatter.plainText(of: senses, part: .all) == "Rendite: Der Ertrag einer Anlage.\nErnte: Die Menge, die geerntet wird.")
+        #expect(self.formatter.plainText(of: senses, part: .translations) == "Rendite\nErnte")
+        #expect(self.formatter.plainText(of: senses, part: .definitions) == "Der Ertrag einer Anlage.\nDie Menge, die geerntet wird.")
         let entry = LookupSection(kind: .definition, provider: .macOSDictionary, state: .loaded(.entry("yield: produce")))
-        #expect(self.formatter.plainText(of: entry) == "yield: produce")
-        #expect(self.formatter.plainText(of: LookupSection(kind: .definition, provider: .macOSDictionary, state: .loaded(.noMatch))) == "")
-        #expect(self.formatter.plainText(of: LookupSection(kind: .translation, provider: .claude, state: .loading)) == "")
+        #expect(self.formatter.plainText(of: entry, part: .all) == "yield: produce")
+        #expect(
+            self.formatter.plainText(of: LookupSection(kind: .definition, provider: .macOSDictionary, state: .loaded(.noMatch)), part: .all) == "")
+        #expect(self.formatter.plainText(of: LookupSection(kind: .translation, provider: .claude, state: .loading), part: .all) == "")
+    }
+
+    @Test func paragraphsAreIndentedOnlyInNumberedLists() {
+        #expect(ResultsFormatter.paragraphs(of: "A.\n\n  B.\n", indented: true) == "A.\n\tB.")
+        #expect(ResultsFormatter.paragraphs(of: "A.\n\n  B.\n", indented: false) == "A.\nB.")
     }
 }

@@ -17,6 +17,8 @@ internal struct AppEnvironment {
     internal let shortcuts: ShortcutRegistry
     internal let screens: any ScreenLocating
     internal let selection: any SelectionSource
+    internal let copier: any SelectionCopying
+    internal let clipboard: any PasteboardAccessing
     internal let accessibility: AccessibilityAPI
     internal let keychain: KeychainStore
     internal let registry: ProviderRegistry
@@ -36,7 +38,9 @@ internal struct AppEnvironment {
             loginItemService: SMAppService.mainApp, loginItemSettings: SMAppService.self, urlOpener: NSWorkspace.shared,
             pasteboard: NSPasteboard.general,
             notifications: NotificationCenter.default, appleEvents: NSAppleEventManager.shared(), shortcuts: .live, screens: SystemScreenLocator(),
-            selection: AccessibilitySelectionSource(api: .live), accessibility: .live, keychain: keychain, registry: registry,
+            selection: AccessibilitySelectionSource(api: .live), copier: SelectionCopier(pasteboard: NSPasteboard.general, keyboard: .live),
+            clipboard: NSPasteboard.general,
+            accessibility: .live, keychain: keychain, registry: registry,
             typography: Typography())
     }
 }

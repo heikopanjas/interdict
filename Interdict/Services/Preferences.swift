@@ -10,6 +10,8 @@ internal final class Preferences {
         case sourceLanguage
         case translationLanguage
         case explanationLanguage
+        case copiesSelectionAsFallback
+        case usesClipboardAsFallback
     }
 
     private let store: any KeyValueStoring
@@ -24,6 +26,26 @@ internal final class Preferences {
         }
         set {
             self.store.set(newValue, forKey: Key.showsDockIcon.rawValue)
+        }
+    }
+
+    /// Whether Interdict may press ⌘C in apps that do not share their selection. Off unless the user turns it on.
+    internal var copiesSelectionAsFallback: Bool {
+        get {
+            return (self.store.object(forKey: Key.copiesSelectionAsFallback.rawValue) as? Bool) ?? false
+        }
+        set {
+            self.store.set(newValue, forKey: Key.copiesSelectionAsFallback.rawValue)
+        }
+    }
+
+    /// Whether Interdict looks up the clipboard text when it cannot determine a selection. On unless the user turns it off.
+    internal var usesClipboardAsFallback: Bool {
+        get {
+            return (self.store.object(forKey: Key.usesClipboardAsFallback.rawValue) as? Bool) ?? true
+        }
+        set {
+            self.store.set(newValue, forKey: Key.usesClipboardAsFallback.rawValue)
         }
     }
 

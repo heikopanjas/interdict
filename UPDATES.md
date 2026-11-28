@@ -4,6 +4,142 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.11.3, manual check passages and terms 21:48)
+
+- manual check passed: the geforce passage and several simple terms each looked up three times with correct summaries, translations, and definitions
+- version bump: none, no code changes
+
+### 2026-11-28 (v0.11.3, unambiguous answer fields 21:43)
+
+- regression: for the geforce passage, claude put the translation into the summary field and the summary into the translation field, each with a heading echoing the prompt
+- the token and length limits of 0.11.2 were not the cause: the run ended normally at 3,675 output tokens, far below both the old and the new limit, and limits cannot change the wording; they stay
+- causes: the summary went into a generic field named explanation, sorted keys made claude write it before the translation, and the 0.11.0 wording every paragraph and every sentence came back as a heading
+- the answer schema now names the fields after their content: translation and definition for a term, translation and summary for a passage
+- the prompt says each field holds only its own content with no heading, label, introduction, or comment, and asks for the translation from first sentence to last without omissions instead of quotable wording
+- the parser reads definition or summary into the same explanation slot
+- version bump: 0.11.2 to 0.11.3 (PATCH - fixes the swapped passage fields)
+
+### 2026-11-28 (v0.11.2, longer passages and clear limits 21:38)
+
+- the geforce passage of about 6,700 characters used 6,344 and 6,795 output tokens including thinking, close to the 8,192 limit
+- raised max_tokens to 16,384 and the timeout to 120 seconds
+- text over 12,000 characters is no longer sent to claude; the window says it is too long and names the limit
+- an answer that stops at max_tokens now says it was too long instead of reporting an unusable answer
+- updated the spec and agents.md
+- version bump: 0.11.1 to 0.11.2 (PATCH - limits and clearer errors)
+
+### 2026-11-28 (v0.11.1, lighter passage translations 21:31)
+
+- passage translations now use the summary's 15 point regular reading style with its open line height and hyphenation, instead of the 17 point medium translation style
+- term translations keep the 17 point medium style, so a translated word still stands out
+- version bump: 0.11.0 to 0.11.1 (PATCH - typographic adjustment)
+
+### 2026-11-28 (v0.11.0, results as labelled blocks 21:19)
+
+- results are now labelled blocks at the user's request: a term shows TRANSLATION, then DEFINITION; a passage shows SUMMARY, then TRANSLATION; with separate providers the same order applies
+- several senses are numbered alike in both blocks so each translation pairs with its definition; a single sense is neither numbered nor indented
+- each block label has its own COPY link that copies just that block; copy actions name the part (all, translations, definitions)
+- results still opened scrolled down: textkit 2 lays out lazily and corrects the scroll position afterwards, so show now lays out the whole text before scrolling to the top
+- a long passage translation stopped mid-sentence although the answer was complete, so claude shortened it; the prompt now asks for every paragraph and sentence without shortening, max_tokens rose to 8192 and the timeout to 60 seconds
+- claude responses log their stop reason and output token count, never the content
+- updated the spec and agents.md
+- version bump: 0.10.0 to 0.11.0 (MINOR - new results layout)
+
+### 2026-11-28 (v0.10.0, terms and passages 21:08)
+
+- new results now always start at the top; replacing the text kept the view scrolled near the end, so a half-cut line showed under the input field
+- every paragraph of a multi-paragraph translation or summary starts at the sense indent, and blank lines collapse, which removes the stair-step indentation and the large gaps
+- translation and definition are 10 points apart instead of touching, and each further sense starts 24 points lower instead of 14, so senses stay grouped
+- text with a line break or more than eight words is now a passage and gets a translation and a two-to-three-sentence summary in one sense; shorter text is a term and gets translations and definitions; the request names the kind in text_kind
+- section titles follow the kind: translation and definition for terms, translation and summary for passages; the macos dictionary always gives a definition
+- updated the spec and agents.md
+- version bump: 0.9.0 to 0.10.0 (MINOR - terms and passages are handled differently)
+
+### 2026-11-28 (v0.9.0, passages and a whole-word input field 21:00)
+
+- a multi-paragraph text returned no match, because the prompt described the text as a word or short phrase and allowed no_match for anything else
+- the prompt now accepts sentences and longer passages: claude returns one sense with the whole text translated and a short explanation of what it says, and never answers no_match only because the text is long
+- raised max_tokens from 2048 to 4096, since a passage translation and thinking share the limit
+- the input field is exactly two lines tall, computed from the font, so no line is cut off
+- while the field is not being edited, longer text shows as the whole words that fit plus an ellipsis, and focus leaves the field so that version stays visible; a click brings back the full text, resizing recomputes it, and lookups always use the full text
+- short text that fits keeps the cursor in the field as before
+- updated the spec and agents.md
+- version bump: 0.8.3 to 0.9.0 (MINOR - passages and the shortened input field are new behavior)
+
+### 2026-11-28 (v0.8.3, copy link in label style 20:51)
+
+- the copy link next to a section label now reads COPY, in the label's capitals and tracking, still in the accent color
+- a small bullet in the label's secondary color separates the label and the link, as in TRANSLATION AND EXPLANATION  •  COPY
+- version bump: 0.8.2 to 0.8.3 (PATCH - typographic adjustment)
+
+### 2026-11-28 (v0.8.2, senses grouped 20:46)
+
+- each translation now sits tight above its explanation, with no space between them, and each further sense starts 14 points lower, so an explanation no longer seems to belong to the next translation
+- the uncertainty note keeps the same 14 points from the last sense
+- replaced the startsSection flag with ParagraphSpacing, which sets the space before and after a paragraph, with regular and section presets
+- version bump: 0.8.1 to 0.8.2 (PATCH - typographic adjustment)
+
+### 2026-11-28 (v0.8.1, smaller copy link 20:42)
+
+- the copy link next to a section label now uses the label's 10 point semibold size, through a new labelAction text role, so label and link read as one line
+- try again and open settings in status lines keep the 13 point action style
+- version bump: 0.8.0 to 0.8.1 (PATCH - typographic adjustment)
+
+### 2026-11-28 (v0.8.0, simpler lookup window 20:38)
+
+- removed the context sentence field from the lookup window at the user's request; the lookup and claude layers keep optional context support for future automatic context capture
+- the lookup window now covers half of the screen's visible width and height instead of a third
+- the results no longer repeat the looked-up text, which the input field already shows; the input field shows two lines and scrolls for longer text
+- section labels are smaller, 10 instead of 11 points, and no longer name the provider; translation, explanation, and definition still tell the sources apart
+- the first section starts without extra space above it
+- removed the unused term and context text roles and the provider display name
+- updated the spec and agents.md: no context field, half-screen window, results titled by kind only
+- version bump: 0.7.0 to 0.8.0 (MINOR - visible changes to the lookup window)
+
+### 2026-11-28 (v0.7.0, clipboard fallback 20:30)
+
+- the log showed that the ⌘C reaches safari, but safari ignores it: the clipboard did not change within a full second; ghostty copies in about 20 ms
+- a comparison of event variants showed that setting the character c changes nothing an app can see, so it neither fixed ghostty nor broke safari; it stays because it is harmless
+- the copy fallback now waits up to one second and logs the frontmost app and the copy delay
+- added the clipboard fallback at the user's request, on by default in the general tab: when no selection can be determined, interdict looks up the plain text already on the clipboard, without changing it
+- the clipboard fallback runs after accessibility and the copy fallback, and not when accessibility access is missing, so the permission hint stays visible
+- updated the spec and agents.md for the clipboard fallback
+- version bump: 0.6.1 to 0.7.0 (MINOR - new selection behavior and a new setting)
+
+### 2026-11-28 (v0.6.1, copy fallback works in ghostty 20:22)
+
+- the copy fallback worked in safari but not in ghostty
+- the synthetic ⌘C now carries the character c as well as the key code, since apps that match shortcuts by character ignored the bare key code; ghostty copies with it
+- added DiagnosticLog for selection capture with error codes and outcomes only, never the text, readable with log show
+- the log showed that ghostty reports no selected text (-25212, no value) and a selected range of length 0 although text is highlighted, so running the fallback for no selection as well as for unreadable selections is needed
+- manual checks passed: with the fallback on, text selected in safari and in ghostty is taken over
+- version bump: 0.6.0 to 0.6.1 (PATCH - fixes the copy fallback in ghostty)
+
+### 2026-11-28 (v0.6.0, selection range and copy fallback 20:10)
+
+- when the selected text is missing, interdict now reads the selected range and the text in it, so apps that expose only the range work, and an empty range tells nothing selected apart from not shared
+- apps that do not share their selection now get their own hint with a link to settings, instead of no text was selected
+- added the copy selection fallback, off by default in the general tab: for apps such as ghostty that hide their selection, interdict waits for the shortcut modifiers to be released, presses ⌘C, reads the copy within 0.4 seconds, and restores the previous clipboard; when nothing is copied the clipboard stays untouched
+- the fallback runs only for missing or unreadable selections and before interdict activates; a failed copy shows its own hint
+- changed the spec and agents.md: lookups leave the clipboard untouched except for this opt-in fallback, which the user asked for
+- includes the uncommitted 0.5.1 fix that keeps test builds away from the signed debug app
+- version bump: 0.5.1 to 0.6.0 (MINOR - new selection behavior and a new setting)
+
+### 2026-11-28 (v0.5.1, manual check selection capture 20:04)
+
+- phase 9 check passed: with accessibility granted, the shortcut takes over text selected in textedit
+- ghostty does not expose its selected text through accessibility, so interdict reports no selection there; this matches the spec, which leaves the clipboard untouched
+- after resetting the stale accessibility entries with tccutil, granting access through the settings button worked for the signed debug build
+- version bump: none, no code changes
+
+### 2026-11-28 (v0.5.1, accessibility permission and test builds 19:29)
+
+- the signed debug build reported missing accessibility access although the user had allowed interdict
+- likely cause: build.sh --test wrote an ad-hoc signed test host with the same bundle id to the same path, and the test host checked accessibility trust, so the allowed entry could belong to a different signature
+- test builds now go to .build/TestProducts locally and in ci, so they never replace the signed debug app
+- tests no longer call the live accessibility trust check, and the general settings pane only queries macos once its view is loaded
+- version bump: 0.5.0 to 0.5.1 (PATCH - fixes how test builds interfere with the accessibility permission)
+
 ### 2026-11-28 (v0.5.0, phase 8 macos dictionary provider 17:50)
 
 - added the macos dictionary provider, which defines the whole original term with the active system dictionaries, ignores context and languages, and reports a missing or empty entry as no match

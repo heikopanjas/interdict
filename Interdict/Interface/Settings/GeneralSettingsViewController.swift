@@ -11,16 +11,23 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
     internal let loginItemsButton = NSButton(title: String(localized: "Open Login Items Settings"), target: nil, action: nil)
     internal let accessibilityStatusLabel = NSTextField(labelWithString: "")
     internal let accessibilityButton = NSButton(title: String(localized: "Open Accessibility Settings"), target: nil, action: nil)
+    internal let clipboardCheckbox = NSButton(
+        checkboxWithTitle: String(localized: "Look up the clipboard when no selection can be read"), target: nil, action: nil)
+    internal let copySelectionCheckbox = NSButton(
+        checkboxWithTitle: String(localized: "Copy the selection when an app hides it"), target: nil, action: nil)
     internal let quitButton = NSButton(title: String(localized: "Quit Interdict"), target: nil, action: nil)
 
+    private let preferences: Preferences
     private let dockIcon: DockIconController
     private let loginItem: LoginItemController
     private let accessibility: AccessibilityAccess
     private let terminator: any ApplicationTerminating
 
     internal init(
-        dockIcon: DockIconController, loginItem: LoginItemController, accessibility: AccessibilityAccess, terminator: any ApplicationTerminating
+        preferences: Preferences, dockIcon: DockIconController, loginItem: LoginItemController, accessibility: AccessibilityAccess,
+        terminator: any ApplicationTerminating
     ) {
+        self.preferences = preferences
         self.dockIcon = dockIcon
         self.loginItem = loginItem
         self.accessibility = accessibility
@@ -47,6 +54,10 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
         self.launchAtLoginCheckbox.action = #selector(self.launchAtLoginToggled(_:))
         self.loginItemsButton.target = self
         self.loginItemsButton.action = #selector(self.openLoginItemsSettings(_:))
+        self.clipboardCheckbox.target = self
+        self.clipboardCheckbox.action = #selector(self.clipboardToggled(_:))
+        self.copySelectionCheckbox.target = self
+        self.copySelectionCheckbox.action = #selector(self.copySelectionToggled(_:))
         self.accessibilityButton.target = self
         self.accessibilityButton.action = #selector(self.openAccessibilitySettings(_:))
         self.quitButton.target = self
@@ -54,6 +65,13 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
         self.loginStatusLabel.textColor = .secondaryLabelColor
         self.loginStatusLabel.preferredMaxLayoutWidth = 320
 
+        let copySelectionNote = NSTextField(
+            wrappingLabelWithString: String(
+                localized:
+                    "For apps that do not share their selection, such as some terminals, Interdict presses ⌘C and puts your clipboard back right afterwards."
+            ))
+        copySelectionNote.textColor = .secondaryLabelColor
+        copySelectionNote.preferredMaxLayoutWidth = 320
         let grid = NSGridView(views: [
             [NSTextField(labelWithString: String(localized: "Lookup Shortcut:")), self.shortcutRecorder],
             [NSGridCell.emptyContentView, self.dockIconCheckbox],
@@ -62,6 +80,9 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
             [NSGridCell.emptyContentView, self.loginItemsButton],
             [NSTextField(labelWithString: String(localized: "Accessibility:")), self.accessibilityStatusLabel],
             [NSGridCell.emptyContentView, self.accessibilityButton],
+            [NSGridCell.emptyContentView, self.copySelectionCheckbox],
+            [NSGridCell.emptyContentView, copySelectionNote],
+            [NSGridCell.emptyContentView, self.clipboardCheckbox],
             [NSGridCell.emptyContentView, self.quitButton]
         ])
         grid.column(at: 0).xPlacement = .trailing
@@ -71,6 +92,10 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
     }
 
     internal func refresh() -> Void {
+        // Refreshing an unloaded pane would only query macOS for nothing. loadView refreshes once the pane is shown.
+        if self.isViewLoaded == false {
+            return
+        }
         self.dockIconCheckbox.state = (self.dockIcon.isDockIconVisible == true) ? .on : .off
         let status = self.loginItem.status
         self.launchAtLoginCheckbox.state = (status == .enabled || status == .requiresApproval) ? .on : .off
@@ -82,6 +107,8 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
             (isTrusted == true)
             ? String(localized: "Allowed to read selected text") : String(localized: "Not allowed. Interdict cannot read selected text.")
         self.accessibilityButton.isHidden = isTrusted
+        self.copySelectionCheckbox.state = (self.preferences.copiesSelectionAsFallback == true) ? .on : .off
+        self.clipboardCheckbox.state = (self.preferences.usesClipboardAsFallback == true) ? .on : .off
     }
 
     @objc internal func dockIconToggled(_ sender: NSButton) -> Void {
@@ -96,6 +123,16 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
 
     @objc internal func openLoginItemsSettings(_ sender: Any?) -> Void {
         self.loginItem.openLoginItemsSettings()
+    }
+
+    @objc internal func copySelectionToggled(_ sender: NSButton) -> Void {
+        self.preferences.copiesSelectionAsFallback = sender.state == .on
+        self.refresh()
+    }
+
+    @objc internal func clipboardToggled(_ sender: NSButton) -> Void {
+        self.preferences.usesClipboardAsFallback = sender.state == .on
+        self.refresh()
     }
 
     @objc internal func openAccessibilitySettings(_ sender: Any?) -> Void {

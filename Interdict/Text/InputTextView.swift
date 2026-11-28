@@ -5,6 +5,12 @@ import AppKit
 internal final class InputTextView: NSTextView {
     internal weak var inputDelegate: (any InputTextViewDelegate)?
     internal let placeholderLabel = NSTextField(labelWithString: "")
+    /// How many lines the view shows. Longer text is shortened to whole words while the view is not being edited.
+    internal var visibleLines = 2
+    /// The full text while the view shows a shortened version, otherwise `nil`.
+    internal private(set) var fullText: String?
+    /// The font used to measure how much text fits.
+    internal private(set) var displayFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
 
     /// Creates an input view for a text role that uses TextKit 2.
     internal static func make(role: TextRole, placeholder: String, typography: Typography) -> InputTextView {
@@ -17,6 +23,7 @@ internal final class InputTextView: NSTextView {
         view.isAutomaticDashSubstitutionEnabled = false
         view.isAutomaticTextReplacementEnabled = false
         view.font = typography.fonts.font(for: role)
+        view.displayFont = typography.fonts.font(for: role)
         view.typingAttributes = typography.attributes(for: role)
         view.textContainerInset = NSSize(width: Typography.contentInsets.width, height: Typography.paragraphSpacing)
         view.isVerticallyResizable = true
@@ -33,10 +40,64 @@ internal final class InputTextView: NSTextView {
         return [.string]
     }
 
+    /// The text to look up: the full text, even while the view shows a shortened version.
+    internal var text: String {
+        if let fullText = self.fullText {
+            return fullText
+        }
+        return self.string
+    }
+
+    /// The height that shows exactly `visibleLines` lines, so no line is ever cut off.
+    internal var heightForVisibleLines: CGFloat {
+        return CGFloat(self.visibleLines) * TextTruncation.lineHeight(of: self.displayFont) + self.textContainerInset.height * 2
+    }
+
     /// Replaces the text, for example with a captured selection.
     internal func setText(_ text: String) -> Void {
+        self.fullText = nil
         self.string = text
         self.updatePlaceholder()
+    }
+
+    /// Shows only the whole words that fit, followed by an ellipsis, and tells whether the text had to be shortened.
+    @discardableResult
+    internal func showShortenedText() -> Bool {
+        let text = self.text
+        let width = self.textWidth
+        if width <= 0 {
+            return false
+        }
+        let shortened = TextTruncation.truncated(text, font: self.displayFont, width: width, lines: self.visibleLines)
+        if shortened == text {
+            self.fullText = nil
+            return false
+        }
+        self.fullText = text
+        self.string = shortened
+        return true
+    }
+
+    /// Editing starts from the full text.
+    override internal func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if let fullText = self.fullText {
+            self.fullText = nil
+            self.string = fullText
+            self.setSelectedRange(NSRange(location: (fullText as NSString).length, length: 0))
+        }
+        return accepted
+    }
+
+    /// A shortened text is shortened again when the view gets wider or narrower.
+    override internal func setFrameSize(_ newSize: NSSize) {
+        let widthChanged = newSize.width != self.frame.width
+        super.setFrameSize(newSize)
+        if widthChanged == true {
+            if self.fullText != nil {
+                self.showShortenedText()
+            }
+        }
     }
 
     override internal func didChangeText() {
@@ -84,6 +145,15 @@ internal final class InputTextView: NSTextView {
             self.placeholderLabel.topAnchor.constraint(equalTo: self.topAnchor, constant: self.textContainerInset.height)
         ])
         self.updatePlaceholder()
+    }
+
+    /// The width available to the text inside the insets and line fragment padding.
+    private var textWidth: CGFloat {
+        var padding: CGFloat = 0
+        if let textContainer = self.textContainer {
+            padding = textContainer.lineFragmentPadding
+        }
+        return self.bounds.width - (self.textContainerInset.width + padding) * 2
     }
 
     private func updatePlaceholder() -> Void {

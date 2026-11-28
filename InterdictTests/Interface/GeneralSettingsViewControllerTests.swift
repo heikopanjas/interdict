@@ -18,6 +18,13 @@ struct GeneralSettingsViewControllerTests {
         #expect(GeneralSettingsViewController(coder: NSCoder()) == nil)
     }
 
+    @Test func unloadedPaneDoesNotQueryMacOS() {
+        let controller = self.test.makeGeneralSettings()
+        controller.refresh()
+        #expect(controller.isViewLoaded == false)
+        #expect(self.test.accessibility.trustOptions.isEmpty == true)
+    }
+
     @Test func paneIsTheGeneralTab() {
         let controller = self.makeController()
         #expect(controller.paneTitle == "General")
@@ -90,6 +97,24 @@ struct GeneralSettingsViewControllerTests {
         #expect(controller.accessibilityButton.isHidden == false)
         controller.openAccessibilitySettings(controller.accessibilityButton)
         #expect(self.test.urlOpener.openedURLs == [AccessibilityAccess.settingsURL].compactMap { $0 })
+    }
+
+    @Test func copyFallbackIsOffUntilTurnedOn() {
+        let controller = self.makeController()
+        #expect(controller.copySelectionCheckbox.state == .off)
+        controller.copySelectionCheckbox.state = .on
+        controller.copySelectionToggled(controller.copySelectionCheckbox)
+        #expect(self.test.preferences.copiesSelectionAsFallback == true)
+        #expect(controller.copySelectionCheckbox.state == .on)
+    }
+
+    @Test func clipboardFallbackIsOnUntilTurnedOff() {
+        let controller = self.makeController()
+        #expect(controller.clipboardCheckbox.state == .on)
+        controller.clipboardCheckbox.state = .off
+        controller.clipboardToggled(controller.clipboardCheckbox)
+        #expect(self.test.preferences.usesClipboardAsFallback == false)
+        #expect(controller.clipboardCheckbox.state == .off)
     }
 
     @Test func quitButtonQuitsTheApp() {

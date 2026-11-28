@@ -13,6 +13,8 @@ struct PreferencesTests {
         #expect(preferences.sourceLanguage == .automatic)
         #expect(preferences.translationLanguage == .german)
         #expect(preferences.explanationLanguage == .german)
+        #expect(preferences.copiesSelectionAsFallback == false)
+        #expect(preferences.usesClipboardAsFallback == true)
     }
 
     @Test func valuesRoundTrip() {
@@ -24,6 +26,8 @@ struct PreferencesTests {
         preferences.sourceLanguage = .german
         preferences.translationLanguage = .english
         preferences.explanationLanguage = .english
+        preferences.copiesSelectionAsFallback = true
+        preferences.usesClipboardAsFallback = false
 
         #expect(preferences.showsDockIcon == false)
         #expect(preferences.translationProvider == .claude)
@@ -31,6 +35,8 @@ struct PreferencesTests {
         #expect(preferences.sourceLanguage == .german)
         #expect(preferences.translationLanguage == .english)
         #expect(preferences.explanationLanguage == .english)
+        #expect(preferences.copiesSelectionAsFallback == true)
+        #expect(preferences.usesClipboardAsFallback == false)
         #expect(Set(store.writtenKeys) == Set(Preferences.Key.allCases.map(\.rawValue)))
     }
 

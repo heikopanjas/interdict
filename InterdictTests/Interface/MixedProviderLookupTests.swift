@@ -38,16 +38,15 @@ struct MixedProviderLookupTests {
         let controller = self.test.makeLookupWindow()
         defer { controller.window.close() }
         controller.termView.setText("yield")
-        controller.contextView.setText("The bond yields 4%.")
         await controller.submit()?.value
 
         #expect(http.requests.count == 1)
         #expect(http.requests.first?.lookupObject["tasks"] as? [String] == ["translate"])
         #expect(self.dictionaryTerms.recorded == ["yield"])
         let results = controller.resultsView.string
-        #expect(results.contains("TRANSLATION · CLAUDE") == true)
-        #expect(results.contains("DEFINITION · MACOS DICTIONARY") == true)
-        #expect(results.contains("1\tRendite") == true)
+        #expect(results.contains("TRANSLATION") == true)
+        #expect(results.contains("DEFINITION") == true)
+        #expect(results.contains("TRANSLATION  •  COPY\nRendite\n") == true)
         #expect(results.contains("yield | verb | produce") == true)
     }
 

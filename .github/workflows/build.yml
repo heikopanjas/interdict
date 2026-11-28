@@ -76,7 +76,7 @@ jobs:
             echo "BUILD_NUMBER=${GITHUB_RUN_ID}"
             echo "PRERELEASE_NAME=$PRERELEASE_NAME"
             echo "ARTIFACT_ZIP=.build/${PRERELEASE_NAME}.zip"
-            echo "SYMROOT_DIR=${GITHUB_WORKSPACE}/.build/Products"
+            echo "SYMROOT_DIR=${GITHUB_WORKSPACE}/.build/TestProducts"
           } >> "$GITHUB_ENV"
           echo "Building Interdict $APP_VERSION (${GITHUB_RUN_ID})"
 

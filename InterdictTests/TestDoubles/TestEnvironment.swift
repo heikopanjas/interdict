@@ -18,6 +18,8 @@ final class TestEnvironment {
     let shortcuts = ShortcutRegistrySpy()
     var screens = ScreenLocatorStub(visibleFrame: NSRect(x: 0, y: 0, width: 1200, height: 900))
     var selection: any SelectionSource = SelectionSourceStub(result: .noSelection)
+    var copier = SelectionCopierStub(text: nil)
+    let clipboard = TemporaryPasteboard()
     let accessibility = AccessibilityFake()
     let keychainFake = SecItemFake()
     var providers: [any LookupProvider] = [
@@ -35,7 +37,8 @@ final class TestEnvironment {
             loginItemService: self.loginItem, loginItemSettings: LoginItemSettingsOpenerSpy.self, urlOpener: self.urlOpener,
             pasteboard: self.pasteboard,
             notifications: self.notifications, appleEvents: self.appleEvents, shortcuts: self.shortcuts.registry, screens: self.screens,
-            selection: self.selection, accessibility: self.accessibility.api, keychain: self.keychain,
+            selection: self.selection, copier: self.copier, clipboard: self.clipboard.pasteboard, accessibility: self.accessibility.api,
+            keychain: self.keychain,
             registry: ProviderRegistry(providers: self.providers),
             typography: Typography())
     }
@@ -58,7 +61,8 @@ final class TestEnvironment {
         let dockIcon = DockIconController(preferences: self.preferences, application: self.application)
         let loginItem = LoginItemController(service: self.loginItem, settingsOpener: LoginItemSettingsOpenerSpy.self)
         return GeneralSettingsViewController(
-            dockIcon: dockIcon, loginItem: loginItem, accessibility: self.accessibilityAccess, terminator: self.terminator)
+            preferences: self.preferences, dockIcon: dockIcon, loginItem: loginItem, accessibility: self.accessibilityAccess,
+            terminator: self.terminator)
     }
 
     func makeLookupWindow() -> LookupWindowController {

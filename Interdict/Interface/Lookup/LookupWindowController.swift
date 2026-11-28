@@ -5,7 +5,6 @@ import AppKit
 internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTextViewDelegate {
     internal let window: LookupWindow
     internal let termView: InputTextView
-    internal let contextView: InputTextView
     internal let resultsView: ResultsTextView
     internal let settingsButton: NSButton
     internal let coordinator: LookupCoordinator
@@ -31,8 +30,6 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
         self.hintFormatter = HintFormatter(typography: typography)
         self.coordinator = LookupCoordinator(registry: registry)
         self.termView = InputTextView.make(role: .input, placeholder: String(localized: "Word or phrase"), typography: typography)
-        self.contextView = InputTextView.make(
-            role: .context, placeholder: String(localized: "Context sentence (optional)"), typography: typography)
         self.resultsView = ResultsTextView.make()
         self.settingsButton = NSButton()
         self.window = LookupWindow(
@@ -50,7 +47,6 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
     internal func showManualEntry(_ hint: LookupHint) -> Void {
         self.coordinator.cancel()
         self.termView.setText("")
-        self.contextView.setText("")
         self.resultsView.show(self.hintFormatter.format(hint))
         self.present(placing: true)
     }
@@ -69,25 +65,29 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
     @discardableResult
     internal func lookUp(_ text: String) -> Task<Void, Never>? {
         self.termView.setText(text)
-        self.contextView.setText("")
         self.present(placing: true)
         return self.submit()
     }
 
-    /// Looks up the visible term and context, or explains that the term is missing. The returned task finishes with the lookup.
+    /// Looks up the visible term, or explains that it is missing. The returned task finishes with the lookup.
     @discardableResult
     internal func submit() -> Task<Void, Never>? {
-        guard let input = LookupInput(text: self.termView.string, context: self.contextView.string) else {
+        guard let input = LookupInput(text: self.termView.text) else {
             self.resultsView.show(self.hintFormatter.format(.emptyInput))
             return nil
+        }
+        // Long text shows as whole words with an ellipsis. Focus leaves the view so that version stays visible until a click.
+        self.window.contentView?.layoutSubtreeIfNeeded()
+        if self.termView.showShortenedText() == true {
+            self.window.makeFirstResponder(nil)
         }
         return self.coordinator.start(LookupRequest.snapshot(of: input, preferences: self.preferences))
     }
 
     internal func perform(_ action: ResultsAction) -> Void {
         switch action {
-            case .copy(let section):
-                self.copySection(at: section)
+            case .copy(let section, let part):
+                self.copy(part, ofSectionAt: section)
             case .retry:
                 self.submit()
             case .openSettings:
@@ -128,7 +128,7 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
         self.resultsView.show(self.resultsFormatter.format(state))
     }
 
-    private func copySection(at index: Int) -> Void {
+    private func copy(_ part: SectionPart, ofSectionAt index: Int) -> Void {
         guard let state = self.coordinator.state else {
             return
         }
@@ -136,7 +136,7 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
             return
         }
         self.pasteboard.clearContents()
-        self.pasteboard.setString(self.resultsFormatter.plainText(of: state.sections[index]), forType: .string)
+        self.pasteboard.setString(self.resultsFormatter.plainText(of: state.sections[index], part: part), forType: .string)
     }
 
     private func configureWindow() -> Void {
@@ -148,11 +148,7 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
         self.window.delegate = self
 
         self.termView.inputDelegate = self
-        self.contextView.inputDelegate = self
         self.termView.setAccessibilityLabel(String(localized: "Word or phrase"))
-        self.contextView.setAccessibilityLabel(String(localized: "Context sentence"))
-        self.termView.nextKeyView = self.contextView
-        self.contextView.nextKeyView = self.termView
         self.resultsView.actionHandler = { [weak self] action in
             self?.perform(action)
         }
@@ -165,10 +161,10 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
         self.settingsButton.action = #selector(self.settingsButtonClicked(_:))
 
         let content = NSView()
-        let termScroll = Self.scrollView(containing: self.termView, showsScroller: false)
-        let contextScroll = Self.scrollView(containing: self.contextView, showsScroller: false)
+        // The term view is the only place the looked-up text appears. It shows exactly two lines and scrolls while editing longer text.
+        let termScroll = Self.scrollView(containing: self.termView, showsScroller: true)
         let resultsScroll = Self.scrollView(containing: self.resultsView, showsScroller: true)
-        for view in [termScroll, contextScroll, resultsScroll, self.settingsButton] {
+        for view in [termScroll, resultsScroll, self.settingsButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
@@ -176,12 +172,8 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
             termScroll.topAnchor.constraint(equalTo: content.topAnchor, constant: 28),
             termScroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             termScroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            termScroll.heightAnchor.constraint(equalToConstant: 40),
-            contextScroll.topAnchor.constraint(equalTo: termScroll.bottomAnchor),
-            contextScroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            contextScroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            contextScroll.heightAnchor.constraint(equalToConstant: 30),
-            resultsScroll.topAnchor.constraint(equalTo: contextScroll.bottomAnchor),
+            termScroll.heightAnchor.constraint(equalToConstant: self.termView.heightForVisibleLines),
+            resultsScroll.topAnchor.constraint(equalTo: termScroll.bottomAnchor),
             resultsScroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             resultsScroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             resultsScroll.bottomAnchor.constraint(equalTo: self.settingsButton.topAnchor, constant: -6),

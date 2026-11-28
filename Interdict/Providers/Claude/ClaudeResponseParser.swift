@@ -2,7 +2,7 @@ import Foundation
 
 /// Turns a successful Messages API response into a lookup outcome.
 internal enum ClaudeResponseParser {
-    /// Senses kept without context. With context, Claude picks one sense.
+    /// Senses kept for a term without context. With context, and for a passage, Claude returns one sense.
     internal static let maximumSenses = 3
 
     internal static func outcome(from data: Data, query: ProviderQuery) throws(LookupError) -> ProviderOutcome {
@@ -15,8 +15,12 @@ internal enum ClaudeResponseParser {
         catch {
             throw LookupError.unusableResponse
         }
+        DiagnosticLog.claude.notice("Claude response: \(response.diagnosticSummary, privacy: .public)")
         if response.stopReason == "refusal" {
             throw LookupError.refused
+        }
+        if response.stopReason == "max_tokens" {
+            throw LookupError.answerTooLong
         }
         guard response.stopReason == "end_turn" else {
             throw LookupError.unusableResponse
@@ -32,17 +36,17 @@ internal enum ClaudeResponseParser {
         catch {
             throw LookupError.unusableResponse
         }
-        return try Self.outcome(of: answer, hasContext: query.context != nil)
+        return try Self.outcome(of: answer, singleSense: query.context != nil || query.textKind == .passage)
     }
 
-    internal static func outcome(of answer: ClaudeLookupAnswer, hasContext: Bool) throws(LookupError) -> ProviderOutcome {
+    internal static func outcome(of answer: ClaudeLookupAnswer, singleSense: Bool) throws(LookupError) -> ProviderOutcome {
         if answer.result == "no_match" {
             return .noMatch
         }
         guard answer.result == "found" else {
             throw LookupError.unusableResponse
         }
-        let limit = (hasContext == true) ? 1 : Self.maximumSenses
+        let limit = (singleSense == true) ? 1 : Self.maximumSenses
         var senses: [Sense] = []
         for answerSense in answer.senses.prefix(limit) {
             senses.append(Sense(label: answerSense.sense, translation: answerSense.translation, explanation: answerSense.explanation))

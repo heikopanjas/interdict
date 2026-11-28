@@ -6,4 +6,8 @@ internal struct ProviderQuery: Equatable, Sendable {
     internal let sourceLanguage: SourceLanguage
     internal let translationLanguage: Language
     internal let explanationLanguage: Language
+
+    internal var textKind: TextKind {
+        return TextKind(classifying: self.text)
+    }
 }

@@ -12,14 +12,10 @@ internal struct SystemFontProvider: FontProviding {
 
     internal func font(for role: TextRole) -> NSFont {
         switch role {
-            case .term:
-                return self.serifFont(size: 22, weight: .semibold)
             case .input:
                 return self.serifFont(size: 20, weight: .regular)
-            case .context:
-                return NSFont.systemFont(ofSize: 13, weight: .regular)
             case .sectionLabel:
-                return NSFont.systemFont(ofSize: 11, weight: .semibold)
+                return NSFont.systemFont(ofSize: 10, weight: .semibold)
             case .senseNumber:
                 return NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
             case .translation:
@@ -32,6 +28,8 @@ internal struct SystemFontProvider: FontProviding {
                 return NSFont.systemFont(ofSize: 13, weight: .regular)
             case .action:
                 return NSFont.systemFont(ofSize: 13, weight: .medium)
+            case .labelAction:
+                return NSFont.systemFont(ofSize: 10, weight: .semibold)
         }
     }
 

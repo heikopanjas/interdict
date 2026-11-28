@@ -16,7 +16,8 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
         self.accessibilityAccess = AccessibilityAccess(api: environment.accessibility, urlOpener: environment.urlOpener)
         let loginItem = LoginItemController(service: environment.loginItemService, settingsOpener: environment.loginItemSettings)
         let general = GeneralSettingsViewController(
-            dockIcon: self.dockIcon, loginItem: loginItem, accessibility: self.accessibilityAccess, terminator: environment.terminator)
+            preferences: environment.preferences, dockIcon: self.dockIcon, loginItem: loginItem, accessibility: self.accessibilityAccess,
+            terminator: environment.terminator)
         let lookup = LookupSettingsViewController(preferences: environment.preferences)
         let claude = ClaudeSettingsViewController(keychain: environment.keychain)
         self.settingsWindow = SettingsWindowController(
@@ -69,9 +70,11 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
     /// Captures the selection before Interdict activates, then looks it up or opens manual entry with the reason.
     @discardableResult
     internal func shortcutPressed() -> Task<Void, Never> {
-        let selection = self.environment.selection
+        let capture = SelectionCapture(
+            source: self.environment.selection, copier: self.environment.copier, clipboard: self.environment.clipboard,
+            preferences: self.environment.preferences)
         return Task { [weak self] in
-            let result = await selection.captureSelection()
+            let result = await capture.capture()
             self?.show(result)
         }
     }
@@ -86,6 +89,8 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
                 self.lookupWindow.showManualEntry(.noSelection)
             case .unreadable:
                 self.lookupWindow.showManualEntry(.unreadableSelection)
+            case .copyFailed:
+                self.lookupWindow.showManualEntry(.copyFailed)
         }
     }
 }

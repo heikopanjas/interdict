@@ -8,9 +8,9 @@ internal struct HintFormatter {
     internal func format(_ hint: LookupHint) -> NSAttributedString {
         let text = NSMutableAttributedString()
         var runs = [TextRun(text: Self.message(for: hint), attributes: self.typography.attributes(for: .status))]
-        if hint == .permissionDenied {
+        if let action = Self.action(for: hint) {
             runs.append(TextRun(text: " ", attributes: self.typography.attributes(for: .status)))
-            runs.append(self.actionRun(.openAccessibilitySettings))
+            runs.append(self.actionRun(action))
         }
         text.appendParagraph(runs)
         return text
@@ -20,6 +20,23 @@ internal struct HintFormatter {
         var attributes = self.typography.attributes(for: .action)
         attributes[.link] = action.link
         return TextRun(text: action.title, attributes: attributes)
+    }
+
+    private static func action(for hint: LookupHint) -> ResultsAction? {
+        switch hint {
+            case .manualEntry:
+                return nil
+            case .noSelection:
+                return nil
+            case .permissionDenied:
+                return .openAccessibilitySettings
+            case .unreadableSelection:
+                return .openSettings
+            case .copyFailed:
+                return nil
+            case .emptyInput:
+                return nil
+        }
     }
 
     private static func message(for hint: LookupHint) -> String {
@@ -32,7 +49,12 @@ internal struct HintFormatter {
                 return String(
                     localized: "Interdict needs Accessibility access to read selected text. Until then, type or paste it and press Return.")
             case .unreadableSelection:
-                return String(localized: "Interdict could not read the selection in this app. Type or paste it and press Return.")
+                return String(
+                    localized:
+                        "This app does not share its selection with Interdict. Type or paste it and press Return, or let Interdict copy selections."
+                )
+            case .copyFailed:
+                return String(localized: "Interdict could neither read nor copy the selection in this app. Type or paste it and press Return.")
             case .emptyInput:
                 return String(localized: "Type a word or phrase first.")
         }

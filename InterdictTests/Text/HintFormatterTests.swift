@@ -7,7 +7,7 @@ import Testing
 struct HintFormatterTests {
     let formatter = HintFormatter(typography: Typography())
 
-    @Test(arguments: [LookupHint.manualEntry, .noSelection, .unreadableSelection, .emptyInput])
+    @Test(arguments: [LookupHint.manualEntry, .noSelection, .copyFailed, .emptyInput])
     func hintIsAStatusParagraphWithoutActions(hint: LookupHint) {
         let text = self.formatter.format(hint)
         #expect(text.string.hasSuffix("\n") == true)
@@ -22,8 +22,14 @@ struct HintFormatterTests {
         #expect(text.linkedActions == [.openAccessibilitySettings])
     }
 
+    @Test func unshareableSelectionOffersSettings() {
+        let text = self.formatter.format(.unreadableSelection)
+        #expect(text.string.contains("does not share its selection") == true)
+        #expect(text.linkedActions == [.openSettings])
+    }
+
     @Test func hintsAreDistinct() {
-        let hints: [LookupHint] = [.manualEntry, .noSelection, .permissionDenied, .unreadableSelection, .emptyInput]
+        let hints: [LookupHint] = [.manualEntry, .noSelection, .permissionDenied, .unreadableSelection, .copyFailed, .emptyInput]
         #expect(Set(hints.map { self.formatter.format($0).string }).count == hints.count)
     }
 }

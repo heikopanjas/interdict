@@ -1,30 +1,31 @@
 import AppKit
 
-/// Turns a lookup state into the styled results text.
+/// Turns a lookup state into the styled results text: labelled blocks, translations and definitions or summaries apart.
 @MainActor
 internal struct ResultsFormatter {
+    /// Separates a block label from its Copy link.
+    internal static let labelSeparator = "  •  "
+
     internal let typography: Typography
 
     internal func format(_ state: LookupState) -> NSAttributedString {
         let text = NSMutableAttributedString()
-        let request = state.request
-        text.appendParagraph([
-            TextRun(text: request.input.text, attributes: self.typography.attributes(for: .term, language: request.sourceLanguage.language))
-        ])
-        for (index, section) in state.sections.enumerated() {
-            self.appendSection(section, index: index, request: request, to: text)
+        let textKind = TextKind(classifying: state.request.input.text)
+        // The input view already shows the looked-up text, so the results start with the first block.
+        for index in Self.displayOrder(of: state.sections, textKind: textKind) {
+            self.appendSection(state.sections[index], index: index, request: state.request, textKind: textKind, to: text)
         }
         return text
     }
 
-    /// The plain text of one section, as written by the Copy action.
-    internal func plainText(of section: LookupSection) -> String {
+    /// The plain text of one part of a section, as written by the Copy action.
+    internal func plainText(of section: LookupSection, part: SectionPart) -> String {
         guard case .loaded(let outcome) = section.state else {
             return ""
         }
         switch outcome {
             case .senses(let senses, _):
-                return senses.map(Self.plainText(of:)).joined(separator: "\n")
+                return Self.texts(of: senses, part: part).joined(separator: "\n")
             case .entry(let entry):
                 return entry
             case .noMatch:
@@ -32,116 +33,172 @@ internal struct ResultsFormatter {
         }
     }
 
-    internal static func title(for section: LookupSection) -> String {
+    /// Passages show their summary before their translation. Terms show their translation first.
+    internal static func displayOrder(of sections: [LookupSection], textKind: TextKind) -> [Int] {
+        let indices = Array(sections.indices)
+        if textKind == .term {
+            return indices
+        }
+        return indices.filter { sections[$0].kind != .translation } + indices.filter { sections[$0].kind == .translation }
+    }
+
+    /// The title of a whole section, shown while it loads, fails, or has no senses.
+    internal static func title(for section: LookupSection, textKind: TextKind) -> String {
         switch section.kind {
             case .combined:
-                return String(localized: "Translation and Explanation")
+                return Self.title(for: .all, textKind: textKind)
             case .translation:
-                return String(localized: "Translation")
+                return Self.title(for: .translations, textKind: textKind)
             case .definition:
-                return Self.definitionTitle(for: section.provider)
+                return (section.provider == .macOSDictionary) ? String(localized: "Definition") : Self.title(for: .definitions, textKind: textKind)
         }
     }
 
-    private static func definitionTitle(for provider: ProviderID) -> String {
-        switch provider {
-            case .claude:
-                return String(localized: "Explanation")
-            case .macOSDictionary:
-                return String(localized: "Definition")
+    /// The title of one block. Claude defines terms and summarizes passages.
+    internal static func title(for part: SectionPart, textKind: TextKind) -> String {
+        switch part {
+            case .all:
+                return (textKind == .term) ? String(localized: "Translation and Definition") : String(localized: "Summary and Translation")
+            case .translations:
+                return String(localized: "Translation")
+            case .definitions:
+                return (textKind == .term) ? String(localized: "Definition") : String(localized: "Summary")
         }
     }
 
-    private static func plainText(of sense: Sense) -> String {
-        return [sense.translation, sense.explanation].compactMap { $0 }.joined(separator: ": ")
+    /// Splits a text into its paragraphs. Indented paragraphs start at the sense indent, like the first one after its number.
+    /// Blank lines collapse, because paragraph spacing already separates the paragraphs.
+    internal static func paragraphs(of text: String, indented: Bool) -> String {
+        let paragraphs = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.isEmpty == false }
+        return paragraphs.joined(separator: (indented == true) ? "\n\t" : "\n")
     }
 
-    private func appendSection(_ section: LookupSection, index: Int, request: LookupRequest, to text: NSMutableAttributedString) -> Void {
-        let label = "\(Self.title(for: section)) · \(section.provider.displayName)".uppercased(with: .current)
-        var labelRuns = [TextRun(text: label, attributes: self.typography.attributes(for: .sectionLabel, startsSection: true))]
-        if self.plainText(of: section).isEmpty == false {
-            labelRuns.append(TextRun(text: "   ", attributes: self.typography.attributes(for: .sectionLabel, startsSection: true)))
-            labelRuns.append(self.actionRun(.copy(section: index), startsSection: true))
+    private static func texts(of senses: [Sense], part: SectionPart) -> [String] {
+        switch part {
+            case .all:
+                return senses.map { [$0.translation, $0.explanation].compactMap { $0 }.joined(separator: ": ") }
+            case .translations:
+                return senses.compactMap(\.translation)
+            case .definitions:
+                return senses.compactMap(\.explanation)
         }
-        text.appendParagraph(labelRuns)
+    }
 
+    private func appendSection(
+        _ section: LookupSection, index: Int, request: LookupRequest, textKind: TextKind, to text: NSMutableAttributedString
+    ) -> Void {
+        if case .loaded(.senses(let senses, let uncertain)) = section.state {
+            if senses.isEmpty == false {
+                self.appendBlocks(of: senses, uncertain: uncertain, index: index, request: request, textKind: textKind, to: text)
+                return
+            }
+        }
+        let copy: ResultsAction? = (self.plainText(of: section, part: .all).isEmpty == true) ? nil : .copy(section: index, part: .all)
+        self.appendLabel(Self.title(for: section, textKind: textKind), copy: copy, to: text)
         switch section.state {
             case .loading:
                 self.appendStatus(String(localized: "Looking up…"), action: nil, to: text)
             case .failed(let error):
                 self.appendStatus(LookupErrorPresentation.message(for: error), action: LookupErrorPresentation.action(for: error), to: text)
             case .loaded(let outcome):
-                self.appendOutcome(outcome, request: request, to: text)
+                self.appendOutcome(outcome, to: text)
         }
     }
 
-    private func appendOutcome(_ outcome: ProviderOutcome, request: LookupRequest, to text: NSMutableAttributedString) -> Void {
+    private func appendOutcome(_ outcome: ProviderOutcome, to text: NSMutableAttributedString) -> Void {
         switch outcome {
-            case .noMatch:
-                self.appendStatus(String(localized: "No match."), action: nil, to: text)
             case .entry(let entry):
                 text.appendParagraph([TextRun(text: entry, attributes: self.typography.attributes(for: .dictionaryEntry))])
-            case .senses(let senses, let uncertain):
-                self.appendSenses(senses, uncertain: uncertain, request: request, to: text)
+            case .noMatch:
+                self.appendStatus(String(localized: "No match."), action: nil, to: text)
+            case .senses:
+                self.appendStatus(String(localized: "No match."), action: nil, to: text)
         }
     }
 
-    private func appendSenses(_ senses: [Sense], uncertain: Bool, request: LookupRequest, to text: NSMutableAttributedString) -> Void {
-        if senses.isEmpty == true {
-            self.appendStatus(String(localized: "No match."), action: nil, to: text)
-            return
-        }
-        for (index, sense) in senses.enumerated() {
-            self.appendSense(sense, number: index + 1, showsLabel: senses.count > 1, request: request, to: text)
-        }
-        if uncertain == true {
-            self.appendStatus(String(localized: "Claude is not sure about this answer."), action: nil, to: text)
-        }
-    }
-
-    private func appendSense(_ sense: Sense, number: Int, showsLabel: Bool, request: LookupRequest, to text: NSMutableAttributedString) -> Void {
-        var firstLine = [TextRun(text: "\(number)\t", attributes: self.typography.attributes(for: .senseNumber, indented: true))]
-        if let translation = sense.translation {
-            firstLine.append(
-                TextRun(
-                    text: translation,
-                    attributes: self.typography.attributes(for: .translation, language: request.translationLanguage, indented: true)))
-        }
-        else if let explanation = sense.explanation {
-            firstLine.append(self.explanationRun(explanation, request: request))
-        }
-        if showsLabel == true {
-            firstLine.append(TextRun(text: "  \(sense.label)", attributes: self.typography.attributes(for: .status, indented: true)))
-        }
-        text.appendParagraph(firstLine)
-
-        if sense.translation != nil {
-            if let explanation = sense.explanation {
-                text.appendParagraph([
-                    TextRun(text: "\t", attributes: self.typography.attributes(for: .explanation, indented: true)),
-                    self.explanationRun(explanation, request: request)
-                ])
+    /// One labelled block per part. With several senses, both blocks number them alike, so translation and definition pair up.
+    private func appendBlocks(
+        of senses: [Sense], uncertain: Bool, index: Int, request: LookupRequest, textKind: TextKind, to text: NSMutableAttributedString
+    ) -> Void {
+        let parts: [SectionPart] = (textKind == .passage) ? [.definitions, .translations] : [.translations, .definitions]
+        // A passage translation is running text, so it reads in the lighter style of the summary. Term translations stand out.
+        let translationRole: TextRole = (textKind == .passage) ? .explanation : .translation
+        let numbered = senses.count > 1
+        for part in parts {
+            var items: [(number: Int, label: String, text: String)] = []
+            for (position, sense) in senses.enumerated() {
+                if let itemText = (part == .translations) ? sense.translation : sense.explanation {
+                    items.append((number: position + 1, label: sense.label, text: itemText))
+                }
+            }
+            if items.isEmpty == true {
+                continue
+            }
+            self.appendLabel(Self.title(for: part, textKind: textKind), copy: .copy(section: index, part: part), to: text)
+            for (position, item) in items.enumerated() {
+                let spacing = ParagraphSpacing(before: (position == 0) ? 0 : Typography.withinSenseSpacing, after: Typography.paragraphSpacing)
+                self.appendItem(
+                    item.text, number: (numbered == true) ? item.number : nil, senseLabel: (part == .translations) ? item.label : nil,
+                    part: part, role: (part == .translations) ? translationRole : .explanation, request: request, spacing: spacing, to: text)
             }
         }
+        if uncertain == true {
+            let spacing = ParagraphSpacing(before: Typography.senseSpacing, after: Typography.paragraphSpacing)
+            self.appendStatus(String(localized: "Claude is not sure about this answer."), action: nil, spacing: spacing, to: text)
+        }
     }
 
-    private func explanationRun(_ explanation: String, request: LookupRequest) -> TextRun {
-        return TextRun(
-            text: explanation, attributes: self.typography.attributes(for: .explanation, language: request.explanationLanguage, indented: true))
-    }
-
-    private func appendStatus(_ message: String, action: ResultsAction?, to text: NSMutableAttributedString) -> Void {
-        var runs = [TextRun(text: message, attributes: self.typography.attributes(for: .status))]
-        if let action = action {
-            runs.append(TextRun(text: " ", attributes: self.typography.attributes(for: .status)))
-            runs.append(self.actionRun(action, startsSection: false))
+    private func appendItem(
+        _ itemText: String, number: Int?, senseLabel: String?, part: SectionPart, role: TextRole, request: LookupRequest,
+        spacing: ParagraphSpacing, to text: NSMutableAttributedString
+    ) -> Void {
+        let language = (part == .translations) ? request.translationLanguage : request.explanationLanguage
+        let indented = number != nil
+        var runs: [TextRun] = []
+        if let number = number {
+            runs.append(TextRun(text: "\(number)\t", attributes: self.typography.attributes(for: .senseNumber, indented: true, spacing: spacing)))
+        }
+        runs.append(
+            TextRun(
+                text: Self.paragraphs(of: itemText, indented: indented),
+                attributes: self.typography.attributes(for: role, language: language, indented: indented, spacing: spacing)))
+        if number != nil {
+            if let senseLabel = senseLabel {
+                runs.append(
+                    TextRun(text: "  \(senseLabel)", attributes: self.typography.attributes(for: .status, indented: true, spacing: spacing)))
+            }
         }
         text.appendParagraph(runs)
     }
 
-    private func actionRun(_ action: ResultsAction, startsSection: Bool) -> TextRun {
-        var attributes = self.typography.attributes(for: .action, startsSection: startsSection)
+    /// A block label with its Copy link. Every label after the first keeps space above it.
+    private func appendLabel(_ title: String, copy: ResultsAction?, to text: NSMutableAttributedString) -> Void {
+        let spacing: ParagraphSpacing = (text.length == 0) ? .regular : .section
+        var runs = [TextRun(text: title.uppercased(with: .current), attributes: self.typography.attributes(for: .sectionLabel, spacing: spacing))]
+        if let copy = copy {
+            // A small bullet in the label's color joins the label and its Copy link, which shares the label's capitals and tracking.
+            runs.append(TextRun(text: Self.labelSeparator, attributes: self.typography.attributes(for: .sectionLabel, spacing: spacing)))
+            runs.append(self.actionRun(copy, role: .labelAction, spacing: spacing))
+        }
+        text.appendParagraph(runs)
+    }
+
+    private func appendStatus(
+        _ message: String, action: ResultsAction?, spacing: ParagraphSpacing = .regular, to text: NSMutableAttributedString
+    ) -> Void {
+        var runs = [TextRun(text: message, attributes: self.typography.attributes(for: .status, spacing: spacing))]
+        if let action = action {
+            runs.append(TextRun(text: " ", attributes: self.typography.attributes(for: .status, spacing: spacing)))
+            runs.append(self.actionRun(action, role: .action, spacing: spacing))
+        }
+        text.appendParagraph(runs)
+    }
+
+    private func actionRun(_ action: ResultsAction, role: TextRole, spacing: ParagraphSpacing) -> TextRun {
+        var attributes = self.typography.attributes(for: role, spacing: spacing)
         attributes[.link] = action.link
-        return TextRun(text: action.title, attributes: attributes)
+        // Links next to a block label take the label's capitals.
+        let title = (role == .labelAction) ? action.title.uppercased(with: .current) : action.title
+        return TextRun(text: title, attributes: attributes)
     }
 }
