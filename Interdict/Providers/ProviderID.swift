@@ -1,3 +1,5 @@
+import Foundation
+
 /// Identifies a lookup provider in preferences, routing, and source labels.
 internal enum ProviderID: String, CaseIterable, Sendable {
     case claude
@@ -8,4 +10,14 @@ internal enum ProviderID: String, CaseIterable, Sendable {
 
     /// The providers the user can choose for definitions.
     internal static let definitionProviders: [ProviderID] = [.claude, .macOSDictionary]
+
+    /// The name shown in source labels.
+    internal var displayName: String {
+        switch self {
+            case .claude:
+                return String(localized: "Claude")
+            case .macOSDictionary:
+                return String(localized: "macOS Dictionary")
+        }
+    }
 }

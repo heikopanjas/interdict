@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.1.5, phase 4 typography and text views 17:34)
+
+- added text roles, the system font provider with new york for reading text and sf pro for interface text, and typography as the single source of fonts, colors, spacing, hyphenation, and language tags
+- added the results and hint formatters, result actions as interdict-action links, and the error messages with their actions
+- added the textkit 2 results view and input view, which submits on return, moves focus on tab, cancels on escape, pastes plain text only, and shows a placeholder while empty
+- view tests fail if any text view falls back to textkit 1
+- the right-hand side of ?? counts as its own line for coverage, so fallbacks that tests never reach were rewritten as if-let blocks
+- version bump: 0.1.4 to 0.1.5 (PATCH - internal types without user-visible behavior)
+
 ### 2026-11-28 (v0.1.4, phase 3 lookup coordination 17:28)
 
 - added the provider protocol with typed LookupError throws, provider queries, and the provider registry

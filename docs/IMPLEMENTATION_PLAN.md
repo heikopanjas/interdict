@@ -127,6 +127,7 @@ Rules that keep the gate reachable:
 - Views and controllers implement `required init?(coder:)` as `return nil`, and one test per type calls it with an unused `NSKeyedUnarchiver` and expects `nil`.
 - No code exists only for tests. Doubles live in the test target.
 - Keep closures that run on system callbacks small and move their logic into named methods that tests call directly.
+- The right-hand side of `??` is a hidden closure that counts as its own line, even for a literal such as `?? 0`. Use `??` only where a test reaches the fallback. Otherwise write an `if let` without an `else`, or keep the last value in a variable.
 - A reference to a static method, such as `KeyboardShortcuts.onKeyDown`, compiles into a hidden closure that counts as an executable line. Plain C functions such as `SecItemAdd` do not. Cover such a reference by calling it where that is harmless, or turn it into a static protocol requirement that the system type meets in an empty extension, as `LoginItemSettingsOpening` does.
 
 ## Typography
