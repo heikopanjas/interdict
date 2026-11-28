@@ -4,6 +4,14 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.1.2, phase 1 system boundaries 17:23)
+
+- added protocols with empty system conformances for user defaults, the pasteboard, url opening, the activation policy, the login item, http, notifications, and apple events
+- added function tables for SecItem, Accessibility, Dictionary Services, and KeyboardShortcuts registration, plus the launch context reader
+- added test doubles and private user defaults and pasteboards for tests
+- a reference to a static method compiles into a hidden closure that counts toward coverage, so the login items opener became a static protocol requirement that SMAppService meets, and the live shortcut registry is called with an unassigned name
+- version bump: 0.1.1 to 0.1.2 (PATCH - internal types without user-visible behavior)
+
 ### 2026-11-28 (v0.1.1, phase 0 project foundation 17:20)
 
 - added project.yml with the interdict app and unit-test targets, the shared scheme with coverage for the app target, and keyboardshortcuts pinned to 3.1.0

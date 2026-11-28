@@ -127,6 +127,7 @@ Rules that keep the gate reachable:
 - Views and controllers implement `required init?(coder:)` as `return nil`, and one test per type calls it with an unused `NSKeyedUnarchiver` and expects `nil`.
 - No code exists only for tests. Doubles live in the test target.
 - Keep closures that run on system callbacks small and move their logic into named methods that tests call directly.
+- A reference to a static method, such as `KeyboardShortcuts.onKeyDown`, compiles into a hidden closure that counts as an executable line. Plain C functions such as `SecItemAdd` do not. Cover such a reference by calling it where that is harmless, or turn it into a static protocol requirement that the system type meets in an empty extension, as `LoginItemSettingsOpening` does.
 
 ## Typography
 
@@ -309,6 +310,7 @@ Create one file per protocol in `Interdict/System/` and one double per protocol 
 | `ActivationPolicyControlling` | `activationPolicy()`, `setActivationPolicy(_:)`, `activate()` | `NSApplication` |
 | `LoginItemControlling` | `status`, `register()`, `unregister()` | `SMAppService` |
 | `HTTPClient` | `data(for:delegate:)` | `URLSession` |
+| `LoginItemSettingsOpening` | static `openSystemSettingsLoginItems()`, injected as a metatype | `SMAppService` |
 
 Tests: pattern D tests for `UserDefaults` and `NSPasteboard`, and the doubles' own behavior. Check every signature against the macOS 15 SDK while writing the protocol. If one cannot match exactly, write a small adapter and test it through a double of the system object.
 
@@ -319,7 +321,6 @@ Tests: pattern D tests for `UserDefaults` and `NSPasteboard`, and the doubles' o
 | `SecItemAPI` | `SecItemCopyMatching`, `SecItemAdd`, `SecItemUpdate`, `SecItemDelete` | step 2.3 |
 | `AccessibilityAPI` | `AXIsProcessTrustedWithOptions`, `AXUIElementCreateSystemWide`, `AXUIElementCopyAttributeValue`, `AXUIElementSetMessagingTimeout` | step 6.1 |
 | `DictionaryServicesAPI` | a `@Sendable (String) -> String?` closure around `DCSCopyTextDefinition` with `nil` as the dictionary and the full range of the term | step 8.1 |
-| `LoginItemSettingsOpener` | `SMAppService.openSystemSettingsLoginItems` | step 5.3 |
 | `ShortcutRegistry` | `KeyboardShortcuts.onKeyDown(for:action:)` | step 5.4 |
 
 Tests: construct each live table once, run the pattern C smoke tests for `DCSCopyTextDefinition` and for `AXIsProcessTrustedWithOptions` without the prompt option, and test the Dictionary closure's range and CFString handling with a fake underlying function. The Dictionary closure has a body, so it gets its own unit-testable helper.
