@@ -286,7 +286,7 @@ Goal: an empty app that generates, builds, tests, lints, and passes the coverage
 
 - Create `.github/workflows/build.yml` and `release.yml` from Token Torch's workflows with these changes:
   - Install XcodeGen (`brew install xcodegen`) and run `xcodegen generate` before the first `xcodebuild` call.
-  - After importing the certificate, decode the `APPLE_PROVISIONING_PROFILE_BASE64` secret into `~/Library/Developer/Xcode/UserData/Provisioning Profiles/` under the profile's UUID, verify with `security cms -D` that it is the "Interdict macOS" profile for `8J2G689FCZ.com.panjas.interdict`, and delete it again in the cleanup step that also removes the signing keychain.
+  - After importing the certificate, decode the `MACOS_PROVISIONING_PROFILE_BASE64` secret into `~/Library/Developer/Xcode/UserData/Provisioning Profiles/` under the profile's UUID, verify with `security cms -D` that it is the "Interdict macOS" profile for `8J2G689FCZ.com.panjas.interdict`, and delete it again in the cleanup step that also removes the signing keychain.
   - The test step also passes empty `PROVISIONING_PROFILE_SPECIFIER` and `CODE_SIGN_ENTITLEMENTS`, in addition to Token Torch's ad-hoc settings.
   - The archive step keeps the project's signing settings (`Developer ID Application`, profile "Interdict macOS") and adds only the CI keychain and the build number.
   - Drop all Sparkle and GitHub Pages steps and the `pages` job.
@@ -551,7 +551,7 @@ An agent cannot do these. Collect the results in `UPDATES.md`, and turn every fa
 ### Setup
 
 - Create the GitHub repository, push `main` and `develop`, and make `develop` the default branch.
-- Add the secrets `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_PROVISIONING_PROFILE_BASE64`, `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, and `APPSTORE_CONNECT_KEY_P8_BASE64`. The profile secret comes from the installed copy: `base64 -i ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/40f17c79-f8d9-4f5c-84e9-200b18cd586d.provisionprofile | pbcopy`.
+- Add the secrets with the user's scripts, run from the repository folder: `~/_repos/Scripts/Darwin/gh-notary-secrets.sh` sets `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, and `APPSTORE_CONNECT_KEY_P8_BASE64`, and `~/_repos/Scripts/Darwin/gh-profile-secret.sh <profile>` sets `MACOS_PROVISIONING_PROFILE_BASE64`.
 - Confirm that `build.yml` passes on `develop`.
 
 ### Manual acceptance from the spec

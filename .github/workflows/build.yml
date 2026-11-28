@@ -120,12 +120,12 @@ jobs:
 
       - name: Install Provisioning Profile
         env:
-          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          MACOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.MACOS_PROVISIONING_PROFILE_BASE64 }}
         run: |
           set -euo pipefail
-          : "${APPLE_PROVISIONING_PROFILE_BASE64:?Missing APPLE_PROVISIONING_PROFILE_BASE64 secret}"
+          : "${MACOS_PROVISIONING_PROFILE_BASE64:?Missing MACOS_PROVISIONING_PROFILE_BASE64 secret}"
           DOWNLOADED_PROFILE="$RUNNER_TEMP/interdict.provisionprofile"
-          printf '%s' "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 -D > "$DOWNLOADED_PROFILE"
+          printf '%s' "$MACOS_PROVISIONING_PROFILE_BASE64" | base64 -D > "$DOWNLOADED_PROFILE"
           DECODED="$(security cms -D -i "$DOWNLOADED_PROFILE")"
           NAME="$(plutil -extract Name raw - <<< "$DECODED")"
           APP_ID="$(plutil -extract 'Entitlements.com\.apple\.application-identifier' raw - <<< "$DECODED")"

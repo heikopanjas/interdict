@@ -4,6 +4,13 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.11.5, profile secret renamed 22:20)
+
+- renamed the profile secret from APPLE_PROVISIONING_PROFILE_BASE64 to MACOS_PROVISIONING_PROFILE_BASE64 in both workflows and the docs, matching the user's gh-profile-secret.sh
+- secrets are set with the user's scripts in ~/_repos/Scripts/Darwin: gh-notary-secrets.sh for certificate and notarization, gh-profile-secret.sh for the profile
+- the user asked to turn ci back on; main still receives no pushes until a release is wanted
+- version bump: none, workflow and documentation changes only
+
 ### 2026-11-28 (v0.11.5, tighter term groups 22:07)
 
 - the gap between a term translation and its definition shrank from 10 to 4 points, and the gap between senses from 24 to 16 points
