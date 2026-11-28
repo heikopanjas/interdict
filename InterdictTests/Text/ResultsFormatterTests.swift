@@ -18,16 +18,23 @@ struct ResultsFormatterTests {
         return try #require(text.attributes(of: fragment)?[.paragraphStyle] as? NSParagraphStyle)
     }
 
-    @Test func termShowsNumberedTranslationsThenMatchingDefinitions() {
+    @Test func termGroupsEachTranslationWithItsDefinition() {
         let section = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([Self.finance, Self.farming], uncertain: false)))
         let text = self.formatter.format(self.state([section]))
         #expect(
             text.string
-                == "TRANSLATION  •  COPY\n1\tRendite  finance\n2\tErnte  farming\n"
-                + "DEFINITION  •  COPY\n1\tDer Ertrag einer Anlage.\n2\tDie Menge, die geerntet wird.\n")
-        #expect(text.linkedActions == [.copy(section: 0, part: .translations), .copy(section: 0, part: .definitions)])
+                == "TRANSLATION AND DEFINITION  •  COPY\n1\tRendite  finance\n\tDer Ertrag einer Anlage.\n"
+                + "2\tErnte  farming\n\tDie Menge, die geerntet wird.\n")
+        #expect(text.linkedActions == [.copy(section: 0, part: .all)])
         #expect(text.attributes(of: "Rendite")?[Typography.languageAttribute] as? String == "de")
         #expect(text.attributes(of: "Der Ertrag")?[Typography.languageAttribute] as? String == "de")
+    }
+
+    @Test func termWithDefinitionOnlyStartsOnTheNumberLine() {
+        let sense = Sense(label: "finance", translation: nil, explanation: "Der Ertrag einer Anlage.")
+        let section = LookupSection(kind: .definition, provider: .claude, state: .loaded(.senses([sense], uncertain: false)))
+        let text = self.formatter.format(self.state([section]))
+        #expect(text.string == "DEFINITION  •  COPY\n1\tDer Ertrag einer Anlage.\n")
     }
 
     @Test func passageShowsTheSummaryBeforeTheTranslation() {
@@ -51,22 +58,40 @@ struct ResultsFormatterTests {
         #expect((termText.attributes(of: "Rendite")?[.font] as? NSFont)?.pointSize == 17)
     }
 
-    @Test func singleSenseIsNeitherNumberedNorIndented() throws {
+    @Test func singleTermSenseIsNumberedLikeBefore() throws {
         let section = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([Self.finance], uncertain: false)))
         let text = self.formatter.format(self.state([section]))
-        #expect(text.string.contains("finance") == false)
-        #expect(try self.style(text, "Rendite").headIndent == 0)
+        #expect(text.string == "TRANSLATION AND DEFINITION  •  COPY\n1\tRendite\n\tDer Ertrag einer Anlage.\n")
+        #expect(try self.style(text, "Rendite").headIndent == Typography.senseIndent)
     }
 
-    @Test func labelsAreSmallAndSeparatedFromEachOther() throws {
+    @Test func numberedPassageSensesKeepTheirLabels() {
+        let senses = [
+            Sense(label: "first", translation: "Eins.", explanation: "A."), Sense(label: "second", translation: "Zwei.", explanation: "B.")
+        ]
+        let section = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses(senses, uncertain: false)))
+        let text = self.formatter.format(self.state([section], request: .testing(text: Self.passageText)))
+        #expect(text.string == "SUMMARY  •  COPY\n1\tA.\n2\tB.\nTRANSLATION  •  COPY\n1\tEins.  first\n2\tZwei.  second\n")
+    }
+
+    @Test func sensesStandApartWhileEachTranslationStaysWithItsDefinition() throws {
         let section = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([Self.finance, Self.farming], uncertain: true)))
         let text = self.formatter.format(self.state([section]))
-        #expect(try self.style(text, "TRANSLATION").paragraphSpacingBefore == 0)
-        #expect(try self.style(text, "DEFINITION").paragraphSpacingBefore == Typography.sectionSpacing)
-        #expect((text.attributes(of: "TRANSLATION")?[.font] as? NSFont)?.pointSize == 10)
-        #expect(try self.style(text, "Ernte").paragraphSpacingBefore == Typography.withinSenseSpacing)
-        #expect(try self.style(text, "Rendite").headIndent == Typography.senseIndent)
+        #expect(try self.style(text, "TRANSLATION AND DEFINITION").paragraphSpacingBefore == 0)
+        #expect((text.attributes(of: "TRANSLATION AND DEFINITION")?[.font] as? NSFont)?.pointSize == 10)
+        #expect(try self.style(text, "Rendite").paragraphSpacing == Typography.withinSenseSpacing)
+        #expect(try self.style(text, "Der Ertrag").paragraphSpacingBefore == 0)
+        #expect(try self.style(text, "Ernte").paragraphSpacingBefore == Typography.senseSpacing)
         #expect(try self.style(text, "Claude is not sure").paragraphSpacingBefore == Typography.senseSpacing)
+    }
+
+    @Test func passageBlocksAreSeparatedByLabelSpace() throws {
+        let sense = Sense(label: "passage", translation: "Der Text.", explanation: "Kurz.")
+        let section = LookupSection(kind: .combined, provider: .claude, state: .loaded(.senses([sense], uncertain: false)))
+        let text = self.formatter.format(self.state([section], request: .testing(text: Self.passageText)))
+        #expect(try self.style(text, "SUMMARY").paragraphSpacingBefore == 0)
+        #expect(try self.style(text, "TRANSLATION").paragraphSpacingBefore == Typography.sectionSpacing)
+        #expect(try self.style(text, "Der Text.").headIndent == 0)
     }
 
     @Test func copyLinkIsAsSmallAsTheLabelWhileOtherActionsStayReadable() {
@@ -90,8 +115,8 @@ struct ResultsFormatterTests {
             LookupSection(kind: .definition, provider: .macOSDictionary, state: .loaded(.entry("yield | noun | the return")))
         ]
         let text = self.formatter.format(self.state(sections))
-        #expect(text.string == "TRANSLATION  •  COPY\nRendite\nDEFINITION  •  COPY\nyield | noun | the return\n")
-        #expect(text.linkedActions == [.copy(section: 0, part: .translations), .copy(section: 1, part: .all)])
+        #expect(text.string == "TRANSLATION  •  COPY\n1\tRendite\nDEFINITION  •  COPY\nyield | noun | the return\n")
+        #expect(text.linkedActions == [.copy(section: 0, part: .all), .copy(section: 1, part: .all)])
     }
 
     @Test func separateProvidersShowTheSummaryFirstForPassages() {

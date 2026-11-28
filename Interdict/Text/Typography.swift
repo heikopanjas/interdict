@@ -11,9 +11,9 @@ internal struct Typography {
     nonisolated internal static let paragraphSpacing: CGFloat = 6
     nonisolated internal static let sectionSpacing: CGFloat = 20
     /// Space between a translation and its definition or summary.
-    nonisolated internal static let withinSenseSpacing: CGFloat = 10
-    /// Space above each sense after the first. It is much wider than the space inside a sense, so each translation reads with its definition.
-    nonisolated internal static let senseSpacing: CGFloat = 24
+    nonisolated internal static let withinSenseSpacing: CGFloat = 4
+    /// Space above each sense after the first, four times the space inside a sense, so the groups stay distinct.
+    nonisolated internal static let senseSpacing: CGFloat = 16
     nonisolated internal static let readingLineHeightMultiple: CGFloat = 1.3
     nonisolated internal static let labelTracking: CGFloat = 0.6
     internal static let languageAttribute = NSAttributedString.Key(kCTLanguageAttributeName as String)

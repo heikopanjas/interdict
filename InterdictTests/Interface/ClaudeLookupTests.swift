@@ -23,8 +23,9 @@ struct ClaudeLookupTests {
         await controller.lookUp("yield")?.value
 
         #expect(http.requests.count == 1)
-        #expect(controller.resultsView.string.contains("TRANSLATION  •  COPY\n1\tRendite  finance\n2\tErnte  agriculture\n") == true)
-        #expect(controller.resultsView.string.contains("DEFINITION  •  COPY\n1\tDer Ertrag einer Geldanlage.\n") == true)
+        #expect(
+            controller.resultsView.string.contains("TRANSLATION AND DEFINITION  •  COPY\n1\tRendite  finance\n\tDer Ertrag einer Geldanlage.\n")
+                == true)
     }
 
     @Test func rejectedKeyLinksToSettings() async {

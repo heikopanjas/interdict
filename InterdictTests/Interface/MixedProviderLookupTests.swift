@@ -46,7 +46,7 @@ struct MixedProviderLookupTests {
         let results = controller.resultsView.string
         #expect(results.contains("TRANSLATION") == true)
         #expect(results.contains("DEFINITION") == true)
-        #expect(results.contains("TRANSLATION  •  COPY\nRendite\n") == true)
+        #expect(results.contains("TRANSLATION  •  COPY\n1\tRendite\n") == true)
         #expect(results.contains("yield | verb | produce") == true)
     }
 

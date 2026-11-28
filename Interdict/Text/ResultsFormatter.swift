@@ -89,7 +89,7 @@ internal struct ResultsFormatter {
     ) -> Void {
         if case .loaded(.senses(let senses, let uncertain)) = section.state {
             if senses.isEmpty == false {
-                self.appendBlocks(of: senses, uncertain: uncertain, index: index, request: request, textKind: textKind, to: text)
+                self.appendSenses(senses, uncertain: uncertain, section: section, index: index, request: request, textKind: textKind, to: text)
                 return
             }
         }
@@ -116,13 +116,79 @@ internal struct ResultsFormatter {
         }
     }
 
-    /// One labelled block per part. With several senses, both blocks number them alike, so translation and definition pair up.
+    /// Terms group each translation with its definition under one label. Passages show labelled blocks.
+    private func appendSenses(
+        _ senses: [Sense], uncertain: Bool, section: LookupSection, index: Int, request: LookupRequest, textKind: TextKind,
+        to text: NSMutableAttributedString
+    ) -> Void {
+        switch textKind {
+            case .term:
+                self.appendLabel(Self.title(for: section, textKind: textKind), copy: .copy(section: index, part: .all), to: text)
+                for (position, sense) in senses.enumerated() {
+                    self.appendGroupedSense(sense, number: position + 1, showsLabel: senses.count > 1, request: request, to: text)
+                }
+                self.appendUncertainty(uncertain, to: text)
+            case .passage:
+                self.appendBlocks(of: senses, uncertain: uncertain, index: index, request: request, textKind: textKind, to: text)
+        }
+    }
+
+    /// A numbered sense: the translation with its sense label, and its definition right below. Senses after the first keep wide space
+    /// above them, so each translation reads with its own definition.
+    private func appendGroupedSense(
+        _ sense: Sense, number: Int, showsLabel: Bool, request: LookupRequest, to text: NSMutableAttributedString
+    ) -> Void {
+        let hasDefinitionBelow = sense.translation != nil && sense.explanation != nil
+        let spacing = ParagraphSpacing(
+            before: (number > 1) ? Typography.senseSpacing : 0,
+            after: (hasDefinitionBelow == true) ? Typography.withinSenseSpacing : Typography.paragraphSpacing)
+        var firstLine = [TextRun(text: "\(number)\t", attributes: self.typography.attributes(for: .senseNumber, indented: true, spacing: spacing))]
+        if let translation = sense.translation {
+            firstLine.append(
+                TextRun(
+                    text: Self.paragraphs(of: translation, indented: true),
+                    attributes: self.typography.attributes(
+                        for: .translation, language: request.translationLanguage, indented: true, spacing: spacing)))
+        }
+        else if let definition = sense.explanation {
+            firstLine.append(self.definitionRun(definition, request: request, spacing: spacing))
+        }
+        if showsLabel == true {
+            firstLine.append(
+                TextRun(text: "  \(sense.label)", attributes: self.typography.attributes(for: .status, indented: true, spacing: spacing)))
+        }
+        text.appendParagraph(firstLine)
+
+        if sense.translation != nil {
+            if let definition = sense.explanation {
+                text.appendParagraph([
+                    TextRun(text: "\t", attributes: self.typography.attributes(for: .explanation, indented: true)),
+                    self.definitionRun(definition, request: request, spacing: .regular)
+                ])
+            }
+        }
+    }
+
+    private func definitionRun(_ definition: String, request: LookupRequest, spacing: ParagraphSpacing) -> TextRun {
+        return TextRun(
+            text: Self.paragraphs(of: definition, indented: true),
+            attributes: self.typography.attributes(for: .explanation, language: request.explanationLanguage, indented: true, spacing: spacing))
+    }
+
+    private func appendUncertainty(_ uncertain: Bool, to text: NSMutableAttributedString) -> Void {
+        if uncertain == true {
+            let spacing = ParagraphSpacing(before: Typography.senseSpacing, after: Typography.paragraphSpacing)
+            self.appendStatus(String(localized: "Claude is not sure about this answer."), action: nil, spacing: spacing, to: text)
+        }
+    }
+
+    /// One labelled block per part: SUMMARY, then TRANSLATION.
     private func appendBlocks(
         of senses: [Sense], uncertain: Bool, index: Int, request: LookupRequest, textKind: TextKind, to text: NSMutableAttributedString
     ) -> Void {
-        let parts: [SectionPart] = (textKind == .passage) ? [.definitions, .translations] : [.translations, .definitions]
-        // A passage translation is running text, so it reads in the lighter style of the summary. Term translations stand out.
-        let translationRole: TextRole = (textKind == .passage) ? .explanation : .translation
+        let parts: [SectionPart] = [.definitions, .translations]
+        // A passage translation is running text, so it reads in the lighter style of the summary.
+        let translationRole = TextRole.explanation
         let numbered = senses.count > 1
         for part in parts {
             var items: [(number: Int, label: String, text: String)] = []
@@ -142,10 +208,7 @@ internal struct ResultsFormatter {
                     part: part, role: (part == .translations) ? translationRole : .explanation, request: request, spacing: spacing, to: text)
             }
         }
-        if uncertain == true {
-            let spacing = ParagraphSpacing(before: Typography.senseSpacing, after: Typography.paragraphSpacing)
-            self.appendStatus(String(localized: "Claude is not sure about this answer."), action: nil, spacing: spacing, to: text)
-        }
+        self.appendUncertainty(uncertain, to: text)
     }
 
     private func appendItem(

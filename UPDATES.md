@@ -4,6 +4,27 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.11.5, tighter term groups 22:07)
+
+- the gap between a term translation and its definition shrank from 10 to 4 points, and the gap between senses from 24 to 16 points
+- the gap between senses stays four times the gap inside a sense, so each group remains distinct
+- version bump: 0.11.4 to 0.11.5 (PATCH - typographic adjustment)
+
+### 2026-11-28 (v0.11.4, grouped terms again 21:57)
+
+- terms return to the grouped layout at the user's request: one translation and definition label with copy, numbered senses, each translation with its sense label and its definition right below
+- passages keep the labelled blocks, summary then translation
+- with separate providers, terms show translation and definition sections with numbered senses again
+- updated the spec and agents.md
+- version bump: 0.11.3 to 0.11.4 (PATCH - layout adjustment)
+
+### 2026-11-28 (v0.11.3, github remote, ci postponed 21:54)
+
+- the repository is on github as heikopanjas/interdict, public, with develop as the default branch; develop and main are both at aaea5b7
+- the first build and release runs failed at importing the developer id certificate, because no secrets are set yet
+- the user postponed ci and releases; until then no secrets are added, failed runs are not re-run, and main receives no further pushes
+- version bump: none, no code changes
+
 ### 2026-11-28 (v0.11.3, manual check passages and terms 21:48)
 
 - manual check passed: the geforce passage and several simple terms each looked up three times with correct summaries, translations, and definitions
