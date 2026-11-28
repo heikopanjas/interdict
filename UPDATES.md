@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.1.3, phase 2 preferences and domain model 17:26)
+
+- added languages, provider ids and capabilities, and preferences with defaults and fallbacks for unknown stored values
+- added the lookup input with trimming, the request snapshot, senses, outcomes, errors, and section states
+- added the keychain store for the data protection keychain item and the api key format checks
+- lookup errors gained keychainUnavailable and lost the planned dictionaryUnavailable, because dictionary services has no failure path
+- a dictionary merge closure only runs on key collisions and stayed uncovered, so the keychain store merges with a loop
+- version bump: 0.1.2 to 0.1.3 (PATCH - internal types without user-visible behavior)
+
 ### 2026-11-28 (v0.1.2, phase 1 system boundaries 17:23)
 
 - added protocols with empty system conformances for user defaults, the pasteboard, url opening, the activation policy, the login item, http, notifications, and apple events

@@ -343,8 +343,8 @@ Tests: construct each live table once, run the pattern C smoke tests for `DCSCop
 
 - `LookupInput`: text, optional context. Its initializer trims surrounding whitespace and newlines and keeps casing, punctuation, and internal whitespace. An input that is empty after trimming cannot be created.
 - `LookupRequest`: the snapshot taken when a lookup starts. It holds input, languages, and both provider IDs.
-- `Sense` (label, optional translation, optional explanation), `ProviderOutcome` (`senses([Sense], uncertain: Bool)`, `entry(String)`, `noMatch`), `LookupError` (the cases from the Claude contract plus `dictionaryUnavailable`), and `SectionState` (`loading`, `loaded(ProviderOutcome)`, `failed(LookupError)`).
-- `LookupState`: the request, plus either one combined section or a translation section and a definition section, each with its provider ID for the source label.
+- `Sense` (label, optional translation, optional explanation), `ProviderOutcome` (`senses([Sense], uncertain: Bool)`, `entry(String)`, `noMatch`), `LookupError` (the cases from the Claude contract plus `keychainUnavailable`), and `SectionState` (`loading`, `loaded(ProviderOutcome)`, `failed(LookupError)`).
+- `LookupState`: the request and its `LookupSection` values. Each section has a `SectionKind` (`combined`, `translation`, or `definition`), the provider ID for the source label, and its state.
 - Tests for trimming, construction, and equality.
 
 ### Step 2.3: Keychain store
