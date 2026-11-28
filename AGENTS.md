@@ -1,0 +1,208 @@
+# Project Instructions for AI Coding Agents
+
+**Last updated:** 2026-11-28
+
+<!-- {preamble} -->
+
+# ⚠️ Before You Start
+
+Run `/init-session` at the beginning of each new session, OR read this entire file before proceeding.
+
+**DO NOT** make code changes or commits until you have done one of the above.
+
+<!-- {mission} -->
+
+## Mission Statement
+
+Interdict is a native macOS app that translates and explains selected text. The user selects a word, technical term, idiom, or short phrase in any app and presses a global shortcut. Interdict reads the selection through the Accessibility API and shows the translation and the explanation in a compact AppKit lookup window.
+
+Key features:
+
+- Global lookup shortcut, recorded by the user with the KeyboardShortcuts package
+- Translation and definition providers selected independently. The first providers are Claude (both tasks) and the local macOS Dictionary (definitions only)
+- A single combined request when one provider handles both tasks
+- Manual input when no selection can be read, plus an optional context sentence to pick the right sense
+- Dock app with a setting to hide the Dock icon, and an optional login item
+- German and English to start, with automatic source language detection
+
+The full product requirements, acceptance cases, and implementation phases live in `docs/SPECIFICATION.md`. Read it before implementing a feature. The first release is for personal use.
+
+## Technology Stack
+
+- **Language:** Swift 6 with strict concurrency checking
+- **Platform:** macOS 15 or later, Apple Silicon (arm64) only. No universal or Intel build
+- **UI Framework:** AppKit only (`NSApplication` with an AppKit app delegate, no SwiftUI)
+- **System Frameworks:** Foundation (`URLSession`), ApplicationServices (Accessibility), ServiceManagement (`SMAppService`), CoreServices (Dictionary Services), Security (Keychain)
+- **Project Generation:** XcodeGen, with `project.yml` as the source of truth
+- **Build Tools:** Xcode and `xcodebuild`
+- **Package Manager:** Swift Package Manager, declared through XcodeGen
+- **Dependencies:** [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) by Sindre Sorhus
+- **AI Provider:** Claude Messages API, model `claude-haiku-5-5`
+- **Testing Framework:** Swift Testing, in an XcodeGen unit-test bundle hosted by the app
+- **Formatting:** swift-format (`.swift-format`, 147-column lines, 4-space indent) and `.editorconfig`
+- **Version Control:** Git. Work happens on `develop` and `feature/**` branches. `main` receives releases only
+- **Version Manifest:** `VERSION` file in the repository root, starting at 0.1.0. `build.sh` and CI pass it to `MARKETING_VERSION`, as in Token Torch
+- **Bundle Identifier:** `com.panjas.interdict`
+- **Development Team:** `8J2G689FCZ`. `exportOptions.plist` is the single source for the team ID
+- **UI Language:** English, localizable through a String Catalog
+- **License:** MIT (see `LICENSE`). Copyright notices name the holder without a year, so they never need updating
+
+## Session Protocol
+
+When starting a new session, read this entire file and confirm you have
+understood the project instructions before proceeding. Summarize the project
+purpose and key conventions briefly. Do not make changes until you have
+confirmed your understanding.
+
+<!-- {principles} -->
+
+## Primary Instructions
+
+- Avoid making assumptions. If you need additional context to accurately answer the user, ask the user for the missing information. Be specific about which context you need.
+- Always provide the name of the file in your response so the user knows where the code goes.
+- Always break code up into modules and components so that it can be easily reused across the project.
+- All code you write MUST be fully optimized. ‘Fully optimized’ includes maximizing algorithmic big-O efficiency for memory and runtime, following proper style conventions for the code, language (e.g. maximizing code reuse (DRY)), and no extra code beyond what is absolutely necessary to solve the problem the user provides (i.e. no technical debt). If the code is not fully optimized, you will be fined $100.
+
+### Working Together
+
+This file (`AGENTS.md`) is the primary instructions file for AI coding assistants working on this project. Agent-specific instruction files (such as `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursorrules`) reference this document, maintaining a single source of truth.
+
+When initializing a session or analyzing the workspace, refer to instruction files in this order:
+
+1. `AGENTS.md` (this file - primary instructions and single source of truth)
+2. Agent-specific reference file (if present - points back to AGENTS.md)
+
+### Update Protocol (CRITICAL)
+
+**PROACTIVELY update this file (`AGENTS.md`) as we work together.** Whenever you make a decision, choose a technology, establish a convention, or define a standard, you MUST update AGENTS.md immediately in the same response.
+
+**Update ONLY this file (`AGENTS.md`)** when coding standards, conventions, or project decisions evolve. Do not modify agent-specific reference files unless the reference mechanism itself needs changes.
+
+**When to update** (do this automatically, without being asked):
+
+- Technology choices (build tools, languages, frameworks)
+- Directory structure decisions
+- Coding conventions and style guidelines
+- Architecture decisions
+- Naming conventions
+- Build/test/deployment procedures
+
+**How to update AGENTS.md:**
+
+- Maintain the "Last updated" timestamp at the top
+- Add content to the relevant section (Project Overview, Coding Standards, etc.)
+- Log every change in the "Recent Updates & Decisions" log in `UPDATES.md` with:
+  - Date (with time if multiple updates per day)
+  - Brief description
+  - Reasoning for the change
+- New log entries go directly below the changelog marker in `UPDATES.md`, newest first; load the `recent-updates` skill for the full rules
+- Preserve the AGENTS.md structure: title header → timestamp → main instructions
+
+## Best Practices
+
+### When Updating This Repository
+
+1. **Maintain Consistency**: Keep code style consistent across the codebase
+2. **Test First**: Write tests before implementing features when applicable
+3. **Document Changes**: Update documentation when changing functionality
+4. **Code Review**: The user reviews every change before it is committed. Generate, build, and test the project before asking for a review
+5. **Date Changes**: Update the "Last updated" timestamp in this file when making changes
+6. **Log Updates**: Add entries to the "Recent Updates & Decisions" log in `UPDATES.md`
+
+### Development Guidelines
+
+- Treat `docs/SPECIFICATION.md` as the requirements source. Work through its three implementation phases in order: project and shell, selection and Claude, then the second definition provider
+- Change targets, schemes, packages, and build settings in `project.yml` only. `Interdict.xcodeproj` is generated output and stays out of Git
+- All build output goes to `.build/` in the project root, never to `~/Library/Developer/Xcode/DerivedData`. `project.yml` sets this with an `options.postGenCommand` that writes a per-user `WorkspaceSettings.xcsettings` with `DerivedDataLocationStyle` set to `WorkspaceRelativePath` and `DerivedDataCustomLocation` set to `.build`. Xcode and `xcodebuild` both read that file, so the build commands need no `-derivedDataPath` flag. A shared `xcshareddata` copy of the file does not work, because `xcodebuild` ignores it:
+
+  ```yaml
+  options:
+    postGenCommand: >-
+      S="Interdict.xcodeproj/project.xcworkspace/xcuserdata/$USER.xcuserdatad/WorkspaceSettings.xcsettings" &&
+      mkdir -p "$(dirname "$S")" && plutil -create xml1 "$S" &&
+      plutil -insert DerivedDataLocationStyle -string WorkspaceRelativePath "$S" &&
+      plutil -insert DerivedDataCustomLocation -string .build "$S"
+  ```
+
+- Write every user-facing string with `String(localized:)` and keep it in `Localizable.xcstrings`. The development region is English. Adding a language means adding translations to the catalog, with no code changes. Never build UI text by concatenating localized fragments
+- The app icon is a placeholder `AppIcon` set in the app's asset catalog until real artwork exists
+- `.gitignore` excludes `.build/`, the generated `Interdict.xcodeproj/`, `.DS_Store`, and `.claude/settings.local.json`
+- Build the UI with AppKit. Interdict is a Dock app without a menu bar status item. Use the standard app menu (**New Lookup**, **Settings…**, **Quit Interdict**) and offer **Settings…** in the lookup window
+- Keep AppKit controllers, selection capture, lookup coordination, and provider adapters in separate components
+- Favor protocol-oriented design. Every dependency that touches the system, the network, storage, or another component is a protocol, injected through the initializer. Follow the protocol rules in the `swift-coding-conventions` skill
+- Reach system singletons (`URLSession.shared`, `UserDefaults.standard`, `SMAppService.mainApp`, `NSWorkspace.shared`, `NSPasteboard.general`, Keychain, Accessibility, and Dictionary Services calls) only inside thin adapters that conform to these protocols. All other code depends on the protocols
+- Test doubles (mocks, stubs, and spies) live in the test target and conform to the same protocols. Production code contains no test-only branches or flags
+- Each provider declares whether it can translate, define, or do both in one call. The coordinator snapshots the input and provider choice at the start of a lookup
+- A new lookup cancels the previous one. Check that a result belongs to the active lookup before updating the UI. A failure in one task must not stop the other
+- Run AppKit work and activation policy changes on the main actor. Bound the time spent waiting for the source app's accessibility response
+- Keep the Claude model ID in one constant. Request structured JSON through `output_config.format` and keep a valid no-match result separate from transport and decoding errors
+- Store preferences in `UserDefaults`. KeyboardShortcuts persists the shortcut, and macOS (`SMAppService.mainApp.status`) is the source of truth for the login item
+
+### Build and Release
+
+The build and release setup follows the Token Torch project (`../token-torch`), adapted to XcodeGen:
+
+- `build.sh` in the repository root builds Debug by default, and `--release` archives and exports with Developer ID signing through `exportOptions.plist`. `--notarize` notarizes with the `Panjas-Notarize` keychain profile
+- Local Debug builds sign with the Apple Development certificate of team `8J2G689FCZ`. A stable signature keeps the Accessibility permission and Keychain access across rebuilds
+- GitHub Actions on `macos-26` in `.github/workflows/`. `build.yml` builds a signed Developer ID app for `develop` and `feature/**` and creates a prerelease. `release.yml` also notarizes for `main` and creates the `v<VERSION>` release, refusing to overwrite an existing tag
+- Each workflow runs `xcodegen generate` before any `xcodebuild` call, runs the tests ad-hoc signed without signing secrets, and fails when coverage of the app target is below 100%
+- Sparkle updates come later, after the first version of the app is done. Token Torch's `release.yml` shows the appcast and GitHub Pages setup to copy then
+- Signing secrets: `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, plus `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, and `APPSTORE_CONNECT_KEY_P8_BASE64` for notarization. The team ID is not a secret
+
+### Security & Safety
+
+- Never include API keys, tokens, or credentials in code
+- Always require explicit human confirmation before commits
+- Maintain conventional commit message standards
+- Keep change history transparent through commit messages
+- Store the Claude API key in the macOS Keychain only, never in `UserDefaults`, project files, or test fixtures
+- Never log API keys, selected text, context sentences, or raw provider responses
+- A lookup never touches the clipboard. Only an explicit **Copy** action writes to the pasteboard
+- Put selected text and context into the Claude prompt as input data, never as instructions
+- Send the context sentence only when the user starts a lookup, and only to the selected providers that support context
+- Trigger the Accessibility permission prompt only from a user action
+- Signing for public distribution is a separate, later step
+
+### Testing
+
+**Quality gate: 100% test coverage.** A feature, a phase, or the app is not done while the coverage of the Interdict app target is below 100%. A change that lowers coverage is incomplete, whatever else it achieves. Every implementation plan must say how each new type gets covered, including the thin system adapters.
+
+Automated tests never need system permissions, network access, or an API key. The acceptance table in `docs/SPECIFICATION.md` lists what each phase must pass in addition to the coverage gate.
+
+- Unit tests: a unit-test bundle in the shared **Interdict** scheme, written with Swift Testing (`@Test`, `#expect`, `#require`). Use parameterized tests for routing and outcome matrices, and the `.serialized` trait for tests that touch process-wide state. Test routing, combined versus parallel requests, partial failures, no-match results, and late results from superseded lookups with test providers and substitute selection sources
+- Integration tests: automated tests make no network calls and need no API key. Verify one live Claude call, the Dock modes, the login item, and selection capture in TextEdit by hand
+- Test coverage requirements: 100% line coverage of the Interdict app target, as reported by `xccov` from the test run's result bundle. The **Interdict** scheme gathers coverage for the app target (`gatherCoverageData` and `coverageTargets` in `project.yml`). Manual checks for acceptance cases come on top of the gate and never replace it
+- Testing framework: Swift Testing. Use XCTest only for UI automation or performance tests, which the spec does not require. Load the `swift-testing-pro` skill before writing tests
+- Commands: `xcodegen generate`, then `xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform=macOS' build` and the same command with `test`. All three must succeed
+
+### Documentation
+
+- Code comments: `///` doc comments on types and members whose purpose is not obvious from the name. swift-format validates them. Comment the reason behind non-obvious code, not what it does
+- API documentation: no public API. Doc comments in the source are enough
+- Specification: update `docs/SPECIFICATION.md` when a requirement changes, and log the change in `UPDATES.md`
+- README updates: no README yet. Add one when the build and setup steps need explaining to someone else
+- Changelog: maintained in `UPDATES.md` (see the `recent-updates` skill)
+
+<!-- {languages} -->
+
+## Swift Coding Standards
+
+Load the `swift-coding-conventions` skill before writing, reviewing, or refactoring Swift code.
+Load the `swift-build-commands` skill when building or running the project.
+
+<!-- {integration} -->
+
+## Commit Protocol
+
+- **NEVER commit automatically** — always wait for explicit user confirmation
+- Stage changes, write a conventional commits message (max 50-char subject, 72-char body lines), then commit
+- Load the `git-workflow` skill for the full message format, character limits, and examples before committing
+- Never add co-authorship trailers or any attribution naming an AI coding agent to commit messages
+
+## Recent Updates & Decisions
+
+Project decisions and notable changes are logged in `UPDATES.md`, below its changelog marker. The log is append-only: add new entries at the top, never edit or delete existing ones, and keep the "Last updated" timestamp in `AGENTS.md` in sync. Load the `recent-updates` skill for the entry format and full rules.
+
+## Semantic Versioning
+
+Automatically bump the project version after every code change and include it in the same commit. Load the `semantic-versioning` skill for the full PATCH/MINOR/MAJOR decision rules.

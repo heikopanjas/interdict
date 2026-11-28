@@ -1,0 +1,142 @@
+# Interdict Software Specification
+
+## Product goal
+
+Interdict is a native macOS app that translates and explains selected text when the user presses a global keyboard shortcut. It is designed for individual words, technical terms, idioms, and short phrases. A compact lookup window shows the results. The user chooses the translation and definition providers independently.
+
+## Requirements and starting assumptions
+
+| Status | Decision |
+| --- | --- |
+| Required | App name **Interdict**. Build the UI entirely with **AppKit** and generate the Xcode project with **XcodeGen**. |
+| Required | Standard **Dock app**, with the Dock icon visible by default and a setting to hide it. Use standard AppKit menus when the app has a Dock icon. Interdict has no menu bar status item. |
+| Required | Let the user choose whether Interdict launches at login. Default to off. |
+| Required | Let the user choose a global lookup shortcut in Settings. Use Sindre Sorhus's **KeyboardShortcuts** package and its native AppKit recorder. |
+| Required | Independently selectable translation and definition providers. Use one request when both selections refer to the same provider and it supports a combined lookup. |
+| Starting assumption | Swift 6, macOS 15 or later, and a compact AppKit lookup panel. The first release is intended for personal use. |
+| Starting assumption | German and English are the initial language options. The source language defaults to automatic. German is the initial choice for translation and explanation. |
+| Starting assumption | Claude Haiku 5.5 provides both capabilities. The local macOS dictionary is a second definition provider. |
+
+## Lookup workflow
+
+1. The user selects a term in the active app and presses the global shortcut.
+2. Interdict captures the selection before activating its own window. It displays the captured text and starts the lookup.
+3. The window shows each result with its source. Results are selectable and copyable. Escape closes the lookup window.
+4. If Interdict cannot read a selection, it opens the window with a focused input field and a brief explanation. The user can type or paste text and press Return. Empty input leaves the app waiting for text.
+5. The user can supply an optional context sentence and rerun the lookup. Interdict sends that text only when the user initiates a lookup and only to the selected providers that support context.
+
+Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveals the lookup window for manual entry. The app's standard menu offers **New Lookup**, **Settings…**, and **Quit Interdict**. The lookup window also offers **Settings…**, so the user can reach Settings when the Dock icon is hidden. Keep Interdict running and the global shortcut active when its windows are closed. Provide a way to quit from Settings when the regular app menu is unavailable.
+
+### Settings
+
+| Setting | Behavior |
+| --- | --- |
+| **Lookup Shortcut** | Record a user-chosen global shortcut with `KeyboardShortcuts.RecorderCocoa`. A change applies immediately and persists across launches. The suggested initial shortcut is `⌃⌥⌘D`. If the chosen shortcut conflicts, keep the recorder usable and provide a clear way to choose another combination. |
+| **Show Dock Icon** | On by default. Apply changes immediately and restore the chosen setting at launch. |
+| **Launch at Login** | Off by default. Reflect the actual login-item status reported by macOS. |
+| **Translation Provider** | Independent selector. Claude is the initial translation provider. |
+| **Definition Provider** | Independent selector. Choose Claude or **macOS Dictionary (Local)**. |
+| **Languages** | Choose Auto, German, or English for the source. Choose the translation target and explanation language independently. |
+| **Claude API Key** | Enter, replace, or remove the key. Both Claude capabilities share this configuration. |
+| **Accessibility** | Display permission status and offer an action to open the macOS permission flow. |
+
+### Dock visibility and login behavior
+
+- Use the normal bundled-app configuration at launch. On the main thread, apply `.regular` when **Show Dock Icon** is on and `.accessory` when it is off via `NSApplication.setActivationPolicy(_:)`. Apply the saved preference during startup. If the policy change fails, show the effective state and keep the setting recoverable.
+- Handle explicit open and reopen events so the lookup window is accessible even when the Dock icon is hidden. In both modes, the global shortcut can open the window and its **Settings…** action can restore the Dock icon. Use standard AppKit app menus in regular mode.
+- Use `SMAppService.mainApp` for **Launch at Login**. Register when the user turns the setting on and unregister when they turn it off. Read `.status` when Settings opens, after changes, and when returning from System Settings. Show **Approval Required** with an **Open Login Items Settings** action when macOS reports `.requiresApproval`. Surface registration errors and show the effective status.
+- An identified login launch starts the app quietly and registers the global shortcut. An explicit launch opens the manual lookup window. A launch by itself makes no provider request. Dock visibility and login registration are independent.
+
+## Text selection and context
+
+- Read the focused accessibility element via `kAXFocusedUIElementAttribute` and the selected text via `kAXSelectedTextAttribute`. Check trust using `AXIsProcessTrustedWithOptions`. Trigger the permission prompt only through a user action.
+- Handle denied permission, an empty selection, unsupported attributes, and an unresponsive source app by showing manual input. Bound the time spent waiting for the source app and keep the UI responsive.
+- The global shortcut reads only the explicit selection. In version 1, the user supplies any sentence context manually. Lookup leaves the clipboard untouched. An explicit **Copy** action writes the selected result.
+- Send both capabilities the same original text and, where supported, the same supplied context. Strip surrounding whitespace as needed and preserve casing, punctuation, and internal whitespace.
+
+## Provider routing and results
+
+At the start of a lookup, snapshot the selected providers and the input. The coordination layer receives the original text, optional source language, optional context sentence, translation target, and requested explanation language. Each provider declares whether it can translate, define, or return both in one call.
+
+| Selection or outcome | Required behavior |
+| --- | --- |
+| Both tasks use the same provider with combined lookup support | Use a single request. Show translation and explanation as a pair when the provider explicitly associates them with the same sense. |
+| Different providers, or no combined capability | Run both tasks independently and in parallel. Show each result as it becomes available. Each task retains its own loading, success, no-match, or error state. |
+| A provider returns no match | Show that result in the relevant section, together with the selected source. |
+
+The definition always concerns the **original term**, even when the explanation is in another language. Display results from independent requests in their own sections with their own source labels. Model output is labeled as an explanation. The local dictionary displays the returned entry as plain text.
+
+With context, Claude should choose the sense that fits the sentence and explain it briefly. Without context, Claude can provide up to three common senses for an ambiguous term, with a translation and explanation for each sense when both tasks are requested. Allow it to signal uncertainty or no match.
+
+### Claude adapter
+
+- Use Foundation and `URLSession` to call `POST https://api.anthropic.com/v1/messages`. Use `claude-haiku-5-5` initially and keep the model ID in one place.
+- Request structured JSON via `output_config.format`. A combined result can contain an ordered list of senses, with a translation and short explanation for each. Single-purpose requests ask only for the chosen task. Distinguish a valid no-match result from a transport or decoding failure.
+- Treat selected text and the context sentence as input data in the prompt. Use a self-contained request containing the text and language preferences.
+- Use the user's existing Claude Console API key. To draw on the user's Ultra credits, the key belongs to the Console organization already linked to the subscription.
+- Show actionable errors for a missing or rejected key, a usage limit, a transient network failure, or an unusable response. Key errors link to Settings. **Try Again** reruns the visible input.
+
+### Local dictionary adapter
+
+- Use `DCSCopyTextDefinition` with the full lookup term and `nil` for the dictionary argument. Show the first matching plain-text entry returned by the active system dictionaries.
+- Explain in Settings that this provider uses the active dictionary's language and looks up the term without sentence context. Surface a missing entry as **No Match**.
+
+### Concurrency and storage
+
+- A new lookup supersedes the previous one. Cancel pending work when it is superseded or the lookup window closes. Before updating the UI, check that the result belongs to the active lookup. An error in one task leaves the other task free to finish.
+- Store application preferences in `UserDefaults`. Use the package's shortcut persistence and macOS as the source of truth for login registration. Store the API key in the macOS Keychain.
+- Keep inputs and results in memory for the current session. Keep keys, selected text, context, and raw provider responses out of logs, project files, and test fixtures. Each lookup stays with the providers chosen for it.
+
+## Project setup
+
+- Use `project.yml` as the source of truth for targets, schemes, deployment target, build settings, and packages. Generate `Interdict.xcodeproj` from it and keep the generated project out of version control.
+- Create the **Interdict** macOS app target and an XCTest target under a shared scheme named **Interdict**. Use `NSApplication` and an AppKit app delegate. Configure the Dock icon in the app asset catalog.
+- Declare **KeyboardShortcuts** as a Swift package in XcodeGen. Use `KeyboardShortcuts.RecorderCocoa` in the AppKit Settings window. Register the named shortcut with the package so it can be used while other apps are active.
+- Keep AppKit controllers, accessibility selection capture, lookup coordination, and provider adapters independent enough to test with substitute selection sources and providers. The Claude adapter can call the provider directly for personal use.
+- Verify the first implementation on macOS with Xcode and XcodeGen. If a project already exists, use its bundle identifier and applicable project settings. Treat signing for public distribution as a separate step.
+
+```sh
+xcodegen generate
+xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform=macOS' build
+xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform=macOS' test
+```
+
+## Implementation and acceptance
+
+1. **Project and shell** — Generate the Xcode project. Implement the Dock app, lookup window, Settings, configurable global shortcut, Dock visibility, and login switch. Verify window access in both Dock modes with a test provider.
+2. **Selection and Claude** — Capture the selection before activation. Add Keychain storage, single and combined Claude lookups, structured output, and result states.
+3. **Second definition provider** — Add macOS Dictionary, then verify independent provider selection and partial failure behavior.
+
+| Case | Expected result |
+| --- | --- |
+| Fresh install and explicit launch | The Dock icon is visible and manual input is available. Launch at Login is off. |
+| Toggle **Show Dock Icon** | Turning it off removes the icon and turning it on restores it immediately. The preference survives a relaunch. With the icon hidden, the global shortcut and opening the app from Finder both reach Settings through the lookup window. |
+| Record a different shortcut | The new shortcut works while another app is active. The old shortcut stops triggering Interdict. The new shortcut survives a relaunch. |
+| Toggle **Launch at Login** | The installed app starts on the next login when enabled and macOS has approved it. With the setting off, it does not start via login-item registration. Check both with macOS window restoration disabled and verify that hiding the Dock icon does not affect login registration. |
+| System Settings changes the login item | Returning to Interdict reflects the actual macOS status. Approval-required and failed registration states are visible. |
+| Press the shortcut with text selected in TextEdit | The selected text appears in the lookup window. The original selection and clipboard are preserved. |
+| No selection, denied accessibility permission, or incompatible source app | Manual input opens with a relevant hint. No provider request starts until the user supplies text and submits it. |
+| Claude selected for both tasks | One HTTP request per lookup. Test `yield` with and without context. In “The bond yields 4%.” the app shows the financial sense. |
+| Claude for translation, macOS Dictionary for definition | One Claude request for translation only. The dictionary receives the original term. Each result shows its source. |
+| Provider fails or finds no match | The other provider can complete and display its result. The selected providers remain in effect. |
+| Two rapid lookups | A late result from the first lookup cannot overwrite the second. |
+| Change preferences and relaunch | Provider and language settings persist. The API key can be retrieved from the Keychain, replaced, and removed. |
+| Generate, build, and test | All three commands succeed on macOS. Automated tests for routing, partial failures, and late results use test providers and require no API key. Verify one live Claude call manually. |
+
+## Future additions
+
+DeepL as an additional translation provider, a structured local Wiktionary dictionary, optional automatic context capture, a cache keyed by providers, languages, input, and sentence context, and Sparkle updates once the first version is done.
+
+## References
+
+- [XcodeGen project specification](https://yonaskolb.github.io/XcodeGen/Docs/ProjectSpec.html)
+- [Sindre Sorhus's KeyboardShortcuts package, AppKit recorder](https://github.com/sindresorhus/KeyboardShortcuts#cocoa)
+- [AppKit activation policies](https://developer.apple.com/documentation/appkit/nsapplication/activationpolicy-swift.enum)
+- [Service Management and login items](https://developer.apple.com/documentation/servicemanagement/smappservice)
+- [Accessibility attributes](https://developer.apple.com/documentation/applicationservices/carbon_accessibility/attributes)
+- [Accessibility permission](https://developer.apple.com/documentation/applicationservices/1459186-axisprocesstrustedwithoptions)
+- [Apple Dictionary Services](https://developer.apple.com/documentation/coreservices/1446842-dcscopytextdefinition)
+- [Claude Messages API](https://platform.claude.com/docs/en/api/messages)
+- [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+- [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview)
+- [Claude API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)
