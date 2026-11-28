@@ -29,9 +29,7 @@ internal struct AppEnvironment {
         let http = URLSession(configuration: .ephemeral)
         let registry = ProviderRegistry(providers: [
             ClaudeProvider(keychain: keychain, http: http, configuration: .standard),
-            UnavailableProvider(
-                id: .macOSDictionary,
-                capabilities: ProviderCapabilities(canTranslate: false, canDefine: true, supportsCombinedLookup: false, supportsContext: false))
+            DictionaryProvider(dictionary: .live)
         ])
         return AppEnvironment(
             preferences: Preferences(store: UserDefaults.standard), application: application, menuHost: application, terminator: application,

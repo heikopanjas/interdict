@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.5.0, phase 8 macos dictionary provider 17:50)
+
+- added the macos dictionary provider, which defines the whole original term with the active system dictionaries, ignores context and languages, and reports a missing or empty entry as no match
+- the placeholder provider is gone; the live registry holds the claude and dictionary providers
+- end-to-end tests cover claude for translation with the dictionary for definition: one translation-only claude request, the dictionary gets the original term, each section shows its source, and either provider can fail or find nothing without blocking the other
+- the spec's plain xcodegen, build, and test commands pass with developer id signing, 213 tests in 45 suites, and write nothing to the default derived data folder
+- spec phase 3 is complete in code; plan phase 9 lists the checks only the user can do before 1.0.0
+- version bump: 0.4.0 to 0.5.0 (MINOR - the dictionary provider is new user-visible behavior)
+
 ### 2026-11-28 (v0.4.0, phase 7 claude provider 17:48)
 
 - added the claude provider: one messages api request per lookup with structured output, api version 2026-10-21, claude-haiku-5-5, effort low, max_tokens 2048, and no sampling, thinking, or fallback fields
