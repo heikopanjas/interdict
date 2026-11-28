@@ -9,7 +9,7 @@ internal enum SourceLanguage: String, CaseIterable, Sendable {
     internal var displayName: String {
         switch self {
             case .automatic:
-                return String(localized: "Automatic")
+                return String(localized: "Any Language")
             case .german:
                 return String(localized: "German")
             case .english:

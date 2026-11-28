@@ -5,7 +5,7 @@ import Testing
 struct DisplayNameTests {
     @Test func languagesHaveNames() {
         #expect(Language.allCases.map(\.displayName) == ["German", "English"])
-        #expect(SourceLanguage.allCases.map(\.displayName) == ["Automatic", "German", "English"])
+        #expect(SourceLanguage.allCases.map(\.displayName) == ["Any Language", "German", "English"])
     }
 
     @Test func providersHaveNames() {

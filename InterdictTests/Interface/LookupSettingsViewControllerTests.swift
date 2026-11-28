@@ -51,7 +51,7 @@ struct LookupSettingsViewControllerTests {
             #expect(picker.providerPopUp.titleOfSelectedItem == "Claude")
             #expect(picker.modelPopUp.titleOfSelectedItem == "claude-haiku-5-5")
         }
-        #expect(controller.sourceLanguagePopUp.titleOfSelectedItem == "Automatic")
+        #expect(controller.sourceLanguagePopUp.titleOfSelectedItem == "Any Language")
         #expect(controller.translationLanguagePopUp.titleOfSelectedItem == "German")
         #expect(controller.explanationLanguagePopUp.titleOfSelectedItem == "German")
     }

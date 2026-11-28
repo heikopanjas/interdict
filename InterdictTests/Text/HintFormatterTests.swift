@@ -7,7 +7,11 @@ import Testing
 struct HintFormatterTests {
     let formatter = HintFormatter(typography: Typography())
 
-    @Test(arguments: [LookupHint.manualEntry, .noSelection, .copyFailed, .emptyInput])
+    @Test func missingSelectionNeedsNoHint() {
+        #expect(self.formatter.format(.noSelection).length == 0)
+    }
+
+    @Test(arguments: [LookupHint.manualEntry, .copyFailed, .emptyInput])
     func hintIsAStatusParagraphWithoutActions(hint: LookupHint) {
         let text = self.formatter.format(hint)
         #expect(text.string.hasSuffix("\n") == true)

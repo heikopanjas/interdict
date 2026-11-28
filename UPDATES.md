@@ -4,6 +4,37 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.16.3, any language and swap 01:10)
+
+- the automatic source language is named "any language", in the title bar selector and in settings
+- the arrow between the languages is a button that swaps source and translation language; with any language as the source it is disabled and set in the label color, otherwise in the link color
+- the selector stays visible with the results; a language change while results show looks the visible text up again, so the results follow the new languages. during manual entry a change looks nothing up
+- version bump: 0.16.2 to 0.16.3 (PATCH - adjustment of the new control)
+
+### 2026-11-29 (v0.16.2, language selector in the title bar 00:55)
+
+- the language selector moved from the results area into the title bar, left of the settings gear, and is always visible
+- the disclosure triangle is gone: in the title bar the selector is compact enough to stay open
+- each language is a borderless pull-down button whose title item carries the label style in capitals; the menu items keep the menu font and check the current language
+- LanguageSelector owns the two pull-downs; the title bar accessory resizes with the language names and refreshes from preferences whenever the window opens
+- the results area shows only the hint again; a missing selection shows no text
+- version bump: 0.16.1 to 0.16.2 (PATCH - adjustment of the new control)
+
+### 2026-11-29 (v0.16.1, selector behind a disclosure triangle 00:35)
+
+- removed the hint "no text was selected. type or paste a word or phrase and press return."; a missing selection now shows only the empty input and the selector
+- the language selector starts hidden behind a disclosure triangle ("languages" with a right-pointing triangle); a click shows it with a down-pointing triangle, which hides it again
+- the open or closed state lasts for the session and is not saved
+- version bump: 0.16.0 to 0.16.1 (PATCH - adjustment of the new control)
+
+### 2026-11-29 (v0.16.0, language selector on manual entry 00:20)
+
+- the manual entry screen (launch, new lookup, missing selection, empty input) starts with a selector such as "german -> english" above the hint, in the block label style and capitals
+- each language name is a link in the copy link style that opens a menu of source or translation languages at the pointer, with the current one checked; a choice saves the preference at once and redraws the selector
+- results replace the selector; a choice made later still saves but leaves the results
+- the menu opens through LookupWindowController.presentMenu, which tests replace; one test opens a real menu and closes it with a delayed cancelTracking
+- version bump: 0.15.2 to 0.16.0 (MINOR - new control)
+
 ### 2026-11-29 (v0.15.2, settings button in the title bar 00:10)
 
 - the lookup window's settings button moved from a bar below the results into the transparent title bar, at the trailing end across from the window buttons, as a titlebar accessory

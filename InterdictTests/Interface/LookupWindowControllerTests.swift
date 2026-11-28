@@ -15,7 +15,7 @@ struct LookupWindowControllerTests {
 
         #expect(controller.window.isVisible == true)
         #expect(controller.termView.string.isEmpty == true)
-        #expect(controller.resultsView.string.contains("No text was selected") == true)
+        #expect(controller.resultsView.string.isEmpty == true)
         #expect(controller.window.firstResponder === controller.termView)
         #expect(self.test.application.activationCount == 1)
         #expect(controller.window.frame == WindowPlacement.frame(in: NSRect(x: 0, y: 0, width: 1200, height: 900)))
@@ -166,7 +166,7 @@ struct LookupWindowControllerTests {
         #expect(controller.settingsButton.target === controller)
         let accessory = controller.window.titlebarAccessoryViewControllers.first
         #expect(accessory?.layoutAttribute == .trailing)
-        #expect(controller.settingsButton.superview === accessory?.view)
+        #expect(controller.settingsButton.isDescendant(of: accessory?.view ?? NSView()) == true)
         #expect(controller.settingsButton.isDescendant(of: controller.window.contentView ?? NSView()) == false)
     }
 }

@@ -80,7 +80,7 @@ struct AppDelegateTests {
     }
 
     @Test(arguments: [
-        (SelectionResult.permissionDenied, "Accessibility access"), (.noSelection, "No text was selected"),
+        (SelectionResult.permissionDenied, "Accessibility access"),
         (.unreadable, "does not share its selection"), (.copyFailed, "neither read nor copy")
     ])
     func missingSelectionOpensManualEntryWithTheReason(result: SelectionResult, hint: String) {
@@ -89,6 +89,15 @@ struct AppDelegateTests {
         delegate.show(result)
         #expect(delegate.lookupWindow.window.isVisible == true)
         #expect(delegate.lookupWindow.resultsView.string.contains(hint) == true)
+        #expect(delegate.lookupWindow.coordinator.state == nil)
+    }
+
+    @Test func missingSelectionOpensAnEmptyManualEntry() {
+        let delegate = self.launch(asLoginItem: true)
+        defer { delegate.lookupWindow.window.close() }
+        delegate.show(.noSelection)
+        #expect(delegate.lookupWindow.window.isVisible == true)
+        #expect(delegate.lookupWindow.resultsView.string.isEmpty == true)
         #expect(delegate.lookupWindow.coordinator.state == nil)
     }
 
