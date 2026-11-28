@@ -164,5 +164,9 @@ struct LookupWindowControllerTests {
         let controller = self.test.makeLookupWindow()
         #expect(controller.settingsButton.accessibilityLabel() == "Settings…")
         #expect(controller.settingsButton.target === controller)
+        let accessory = controller.window.titlebarAccessoryViewControllers.first
+        #expect(accessory?.layoutAttribute == .trailing)
+        #expect(controller.settingsButton.superview === accessory?.view)
+        #expect(controller.settingsButton.isDescendant(of: controller.window.contentView ?? NSView()) == false)
     }
 }

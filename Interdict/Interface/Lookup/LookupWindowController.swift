@@ -159,12 +159,13 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
         self.settingsButton.setAccessibilityLabel(String(localized: "Settings…"))
         self.settingsButton.target = self
         self.settingsButton.action = #selector(self.settingsButtonClicked(_:))
+        self.window.addTitlebarAccessoryViewController(Self.titlebarAccessory(containing: self.settingsButton))
 
         let content = NSView()
         // The term view is the only place the looked-up text appears. It shows exactly two lines and scrolls while editing longer text.
         let termScroll = Self.scrollView(containing: self.termView, showsScroller: true)
         let resultsScroll = Self.scrollView(containing: self.resultsView, showsScroller: true)
-        for view in [termScroll, resultsScroll, self.settingsButton] {
+        for view in [termScroll, resultsScroll] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
@@ -176,12 +177,25 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
             resultsScroll.topAnchor.constraint(equalTo: termScroll.bottomAnchor),
             resultsScroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             resultsScroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            resultsScroll.bottomAnchor.constraint(equalTo: self.settingsButton.topAnchor, constant: -6),
-            self.settingsButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
-            self.settingsButton.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12)
+            resultsScroll.bottomAnchor.constraint(equalTo: content.bottomAnchor)
         ])
         self.window.contentView = content
         self.window.initialFirstResponder = self.termView
+    }
+
+    /// The Settings button at the trailing end of the title bar, across from the window buttons, so the content needs no bottom bar.
+    private static func titlebarAccessory(containing button: NSButton) -> NSTitlebarAccessoryViewController {
+        let holder = NSView(frame: NSRect(x: 0, y: 0, width: 40, height: 28))
+        button.translatesAutoresizingMaskIntoConstraints = false
+        holder.addSubview(button)
+        NSLayoutConstraint.activate([
+            button.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -14),
+            button.centerYAnchor.constraint(equalTo: holder.centerYAnchor)
+        ])
+        let accessory = NSTitlebarAccessoryViewController()
+        accessory.view = holder
+        accessory.layoutAttribute = .trailing
+        return accessory
     }
 
     private static func scrollView(containing textView: NSTextView, showsScroller: Bool) -> NSScrollView {

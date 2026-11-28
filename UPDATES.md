@@ -4,6 +4,12 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.15.2, settings button in the title bar 00:10)
+
+- the lookup window's settings button moved from a bar below the results into the transparent title bar, at the trailing end across from the window buttons, as a titlebar accessory
+- the bottom bar is gone, so the results reach the bottom of the window
+- version bump: 0.15.1 to 0.15.2 (PATCH - layout adjustment)
+
 ### 2026-11-28 (v0.15.1, reliability set like labels 23:59)
 
 - the reliability line uses the block label style, the same as the copy links: 10 point semibold, secondary color, tracked, all capitals
