@@ -4,6 +4,17 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.2.0, phase 5 app shell 17:40)
+
+- added the lookup window: term and context input, results, a settings button, escape to close, and placement at a third of the screen under the pointer
+- added the main menu with interdict, file, edit, and window menus, the app delegate, and the composition root AppEnvironment
+- an explicit launch opens manual entry, a login launch stays quiet, reopening reveals the window, and closing the last window keeps the app running
+- added the settings window with the general tab: lookup shortcut recorder, dock icon, launch at login with approval and error states, and quit
+- the global shortcut ⌃⌥⌘D opens manual entry until selection capture arrives in phase 6, and both providers are placeholders that send nothing until phases 7 and 8
+- window and controller types own their windows instead of subclassing nswindowcontroller, so no coder initializers need coverage
+- spec phase 1 is complete in code; its manual checks are listed in plan phase 9
+- version bump: 0.1.5 to 0.2.0 (MINOR - first user-visible behavior)
+
 ### 2026-11-28 (v0.1.5, phase 4 typography and text views 17:34)
 
 - added text roles, the system font provider with new york for reading text and sf pro for interface text, and typography as the single source of fonts, colors, spacing, hyphenation, and language tags

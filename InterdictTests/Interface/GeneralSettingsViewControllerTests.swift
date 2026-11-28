@@ -1,0 +1,87 @@
+import AppKit
+import Foundation
+import Testing
+
+@testable import Interdict
+
+@MainActor
+struct GeneralSettingsViewControllerTests {
+    let test = TestEnvironment()
+
+    func makeController() -> GeneralSettingsViewController {
+        let dockIcon = DockIconController(preferences: self.test.preferences, application: self.test.application)
+        let loginItem = LoginItemController(service: self.test.loginItem, settingsOpener: LoginItemSettingsOpenerSpy.self)
+        let controller = GeneralSettingsViewController(dockIcon: dockIcon, loginItem: loginItem, terminator: self.test.terminator)
+        _ = controller.view
+        return controller
+    }
+
+    @Test func archivedControllersAreNotSupported() {
+        #expect(GeneralSettingsViewController(coder: NSCoder()) == nil)
+    }
+
+    @Test func paneIsTheGeneralTab() {
+        let controller = self.makeController()
+        #expect(controller.paneTitle == "General")
+        #expect(controller.paneSymbolName == "gearshape")
+    }
+
+    @Test func freshInstallShowsTheDockIconAndNoLoginItem() {
+        let controller = self.makeController()
+        #expect(controller.dockIconCheckbox.state == .on)
+        #expect(controller.launchAtLoginCheckbox.state == .off)
+        #expect(controller.loginStatusLabel.isHidden == true)
+        #expect(controller.loginItemsButton.isHidden == true)
+    }
+
+    @Test func dockIconCheckboxChangesTheActivationPolicy() {
+        let controller = self.makeController()
+        controller.dockIconCheckbox.state = .off
+        controller.dockIconToggled(controller.dockIconCheckbox)
+        #expect(self.test.application.requestedPolicies == [.accessory])
+        #expect(controller.dockIconCheckbox.state == .off)
+    }
+
+    @Test func launchAtLoginCheckboxRegistersTheApp() {
+        let controller = self.makeController()
+        controller.launchAtLoginCheckbox.state = .on
+        controller.launchAtLoginToggled(controller.launchAtLoginCheckbox)
+        #expect(self.test.loginItem.registerCount == 1)
+        #expect(controller.launchAtLoginCheckbox.state == .on)
+    }
+
+    @Test func approvalRequiredOffersTheLoginItemsSettings() {
+        self.test.loginItem.statusAfterRegister = .requiresApproval
+        let controller = self.makeController()
+        controller.launchAtLoginCheckbox.state = .on
+        controller.launchAtLoginToggled(controller.launchAtLoginCheckbox)
+        #expect(controller.launchAtLoginCheckbox.state == .on)
+        #expect(controller.loginStatusLabel.stringValue.hasPrefix("Approval Required") == true)
+        #expect(controller.loginItemsButton.isHidden == false)
+
+        let before = LoginItemSettingsOpenerSpy.openCount
+        controller.openLoginItemsSettings(controller.loginItemsButton)
+        #expect(LoginItemSettingsOpenerSpy.openCount == before + 1)
+    }
+
+    @Test func registrationFailureIsShown() {
+        self.test.loginItem.registerError = NSError(domain: "Test", code: 1, userInfo: [NSLocalizedDescriptionKey: "Operation not permitted"])
+        let controller = self.makeController()
+        controller.launchAtLoginCheckbox.state = .on
+        controller.launchAtLoginToggled(controller.launchAtLoginCheckbox)
+        #expect(controller.launchAtLoginCheckbox.state == .off)
+        #expect(controller.loginStatusLabel.stringValue == "Operation not permitted")
+        #expect(controller.loginStatusLabel.isHidden == false)
+    }
+
+    @Test(arguments: [(LoginItemStatus.enabled, true), (.disabled, true), (.requiresApproval, false), (.notFound, false)])
+    func statusTextExplainsOnlyWhatNeedsAttention(status: LoginItemStatus, isEmpty: Bool) {
+        #expect(GeneralSettingsViewController.statusText(for: status, error: nil).isEmpty == isEmpty)
+    }
+
+    @Test func quitButtonQuitsTheApp() {
+        let controller = self.makeController()
+        controller.quit(controller.quitButton)
+        #expect(self.test.terminator.terminateCount == 1)
+    }
+}

@@ -1,0 +1,149 @@
+import AppKit
+import Testing
+
+@testable import Interdict
+
+@MainActor
+struct LookupWindowControllerTests {
+    let test = TestEnvironment()
+
+    @Test func manualEntryOpensAnEmptyWindowWithAHint() {
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        controller.termView.setText("old")
+        controller.showManualEntry(.noSelection)
+
+        #expect(controller.window.isVisible == true)
+        #expect(controller.termView.string.isEmpty == true)
+        #expect(controller.contextView.string.isEmpty == true)
+        #expect(controller.resultsView.string.contains("No text was selected") == true)
+        #expect(controller.window.firstResponder === controller.termView)
+        #expect(self.test.application.activationCount == 1)
+        #expect(controller.window.frame == WindowPlacement.frame(in: NSRect(x: 0, y: 0, width: 1200, height: 900)))
+    }
+
+    @Test func windowStaysWhereItIsWithoutAScreen() {
+        self.test.screens = ScreenLocatorStub(visibleFrame: nil)
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        let before = controller.window.frame
+        controller.showManualEntry(.manualEntry)
+        #expect(controller.window.frame == before)
+    }
+
+    @Test func revealKeepsAnOpenWindowAsItIs() {
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        controller.reveal()
+        #expect(controller.window.isVisible == true)
+        controller.termView.setText("yield")
+        controller.reveal()
+        #expect(controller.termView.string == "yield")
+        #expect(self.test.application.activationCount == 2)
+    }
+
+    @Test func lookUpShowsTheTextAndItsResults() async throws {
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        let task = try #require(controller.lookUp("yield"))
+        await task.value
+
+        #expect(controller.termView.string == "yield")
+        #expect(controller.resultsView.string.contains("Rendite") == true)
+        #expect(controller.window.isVisible == true)
+    }
+
+    @Test func emptyTermShowsAHintInsteadOfLookingUp() {
+        let controller = self.test.makeLookupWindow()
+        controller.termView.setText("   ")
+        #expect(controller.submit() == nil)
+        #expect(controller.coordinator.state == nil)
+        #expect(controller.resultsView.string.contains("Type a word or phrase first.") == true)
+    }
+
+    @Test func returnInTheContextViewRerunsWithTheContext() async throws {
+        let claude = StubProvider(id: .claude, capabilities: .everything, result: .success(.noMatch))
+        self.test.providers = [claude]
+        let controller = self.test.makeLookupWindow()
+        controller.termView.setText("yield")
+        controller.contextView.setText("The bond yields 4%.")
+        controller.inputTextViewDidSubmit(controller.contextView)
+        await controller.coordinator.start(try #require(controller.coordinator.state?.request)).value
+        #expect(claude.queries.first?.context == "The bond yields 4%.")
+    }
+
+    @Test func escapeClosesTheWindowAndCancelsTheLookup() async {
+        let gated = GatedProvider(id: .claude, capabilities: .everything, outcome: .noMatch)
+        self.test.providers = [gated]
+        let controller = self.test.makeLookupWindow()
+        let task = controller.lookUp("yield")
+        controller.inputTextViewDidCancel(controller.termView)
+        gated.open()
+        await task?.value
+
+        #expect(controller.window.isVisible == false)
+        #expect(controller.coordinator.state?.sections.first?.state == .loading)
+    }
+
+    @Test func escapeAnywhereInTheWindowCloses() {
+        let controller = self.test.makeLookupWindow()
+        controller.showManualEntry(.manualEntry)
+        controller.resultsView.cancelOperation(nil)
+        #expect(controller.window.isVisible == false)
+        controller.showManualEntry(.manualEntry)
+        controller.window.cancelOperation(nil)
+        #expect(controller.window.isVisible == false)
+    }
+
+    @Test func copyWritesTheSectionAsPlainText() async throws {
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        await controller.lookUp("yield")?.value
+        controller.perform(.copy(section: 0))
+        #expect(self.test.pasteboard.writtenStrings == ["Rendite: Ertrag"])
+        #expect(self.test.pasteboard.clearCount == 1)
+    }
+
+    @Test func copyWithoutResultsWritesNothing() async {
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        controller.perform(.copy(section: 0))
+        await controller.lookUp("yield")?.value
+        controller.perform(.copy(section: 5))
+        #expect(self.test.pasteboard.writtenStrings.isEmpty == true)
+    }
+
+    @Test func retryRunsTheVisibleInputAgain() async {
+        let claude = StubProvider(id: .claude, capabilities: .everything, result: .success(.noMatch))
+        self.test.providers = [claude]
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        await controller.lookUp("yield")?.value
+        controller.resultsView.clicked(onLink: ResultsAction.retry.link, at: 0)
+        await controller.submit()?.value
+        #expect(claude.queries.count == 3)
+    }
+
+    @Test func settingsAndAccessibilityActionsCallTheirHandlers() {
+        let controller = self.test.makeLookupWindow()
+        controller.perform(.openSettings)
+        controller.perform(.openAccessibilitySettings)
+        controller.settingsButtonClicked(nil)
+        var settingsCount = 0
+        var accessibilityCount = 0
+        controller.openSettings = { settingsCount += 1 }
+        controller.openAccessibilitySettings = { accessibilityCount += 1 }
+        controller.perform(.openSettings)
+        controller.settingsButtonClicked(controller.settingsButton)
+        controller.perform(.openAccessibilitySettings)
+        #expect(settingsCount == 2)
+        #expect(accessibilityCount == 1)
+    }
+
+    @Test func settingsButtonIsLabelledForAccessibility() {
+        let controller = self.test.makeLookupWindow()
+        #expect(controller.settingsButton.accessibilityLabel() == "Settings…")
+        #expect(controller.settingsButton.target === controller)
+        #expect(controller.termView.nextKeyView === controller.contextView)
+    }
+}

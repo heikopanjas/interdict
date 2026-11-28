@@ -25,6 +25,11 @@ internal final class ResultsTextView: NSTextView {
         self.textStorage?.setAttributedString(text)
     }
 
+    /// A read-only text view would otherwise swallow Escape, so it closes the window like the input views do.
+    override internal func cancelOperation(_ sender: Any?) {
+        self.window?.close()
+    }
+
     override internal func clicked(onLink link: Any, at charIndex: Int) {
         // Only Interdict's own actions are links in the results. Anything else is ignored rather than opened.
         if let action = ResultsAction(link: link) {

@@ -1,0 +1,39 @@
+import AppKit
+import ServiceManagement
+
+/// Every dependency of the app, as protocols. `live()` is the only place that names the real system objects.
+@MainActor
+internal struct AppEnvironment {
+    internal let preferences: Preferences
+    internal let application: any ActivationPolicyControlling
+    internal let menuHost: any MainMenuHosting
+    internal let terminator: any ApplicationTerminating
+    internal let loginItemService: any LoginItemControlling
+    internal let loginItemSettings: any LoginItemSettingsOpening.Type
+    internal let urlOpener: any URLOpening
+    internal let pasteboard: any PasteboardWriting
+    internal let notifications: any NotificationObserving
+    internal let appleEvents: any AppleEventProviding
+    internal let shortcuts: ShortcutRegistry
+    internal let screens: any ScreenLocating
+    internal let registry: ProviderRegistry
+    internal let typography: Typography
+
+    internal static func live() -> AppEnvironment {
+        let application = NSApplication.shared
+        let registry = ProviderRegistry(providers: [
+            UnavailableProvider(
+                id: .claude,
+                capabilities: ProviderCapabilities(canTranslate: true, canDefine: true, supportsCombinedLookup: true, supportsContext: true)),
+            UnavailableProvider(
+                id: .macOSDictionary,
+                capabilities: ProviderCapabilities(canTranslate: false, canDefine: true, supportsCombinedLookup: false, supportsContext: false))
+        ])
+        return AppEnvironment(
+            preferences: Preferences(store: UserDefaults.standard), application: application, menuHost: application, terminator: application,
+            loginItemService: SMAppService.mainApp, loginItemSettings: SMAppService.self, urlOpener: NSWorkspace.shared,
+            pasteboard: NSPasteboard.general,
+            notifications: NotificationCenter.default, appleEvents: NSAppleEventManager.shared(), shortcuts: .live, screens: SystemScreenLocator(),
+            registry: registry, typography: Typography())
+    }
+}
