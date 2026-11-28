@@ -13,7 +13,7 @@ Interdict is a native macOS app that translates and explains selected text when 
 | Required | Let the user choose whether Interdict launches at login. Default to off. |
 | Required | Let the user choose a global lookup shortcut in Settings. Use Sindre Sorhus's **KeyboardShortcuts** package and its native AppKit recorder. |
 | Required | Independently selectable translation and definition providers. Use one request when both selections refer to the same provider and it supports a combined lookup. |
-| Starting assumption | Swift 6, macOS 15 or later, and a compact AppKit lookup panel. The first release is intended for personal use. |
+| Starting assumption | Swift 6, macOS 15 or later, and an AppKit lookup panel centered on the screen at one third of its width and height. The first release is intended for personal use. |
 | Starting assumption | German and English are the initial language options. The source language defaults to automatic. German is the initial choice for translation and explanation. |
 | Starting assumption | Claude Haiku 5.5 provides both capabilities. The local macOS dictionary is a second definition provider. |
 

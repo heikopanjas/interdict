@@ -32,6 +32,7 @@ The full product requirements, acceptance cases, and implementation phases live 
 - **Language:** Swift 6 with strict concurrency checking
 - **Platform:** macOS 15 or later, Apple Silicon (arm64) only. No universal or Intel build
 - **UI Framework:** AppKit only (`NSApplication` with an AppKit app delegate, no SwiftUI)
+- **Text System:** TextKit 2 (`NSTextLayoutManager`, `NSTextContentStorage`) for all text layout and display
 - **System Frameworks:** Foundation (`URLSession`), ApplicationServices (Accessibility), ServiceManagement (`SMAppService`), CoreServices (Dictionary Services), Security (Keychain)
 - **Project Generation:** XcodeGen, with `project.yml` as the source of truth
 - **Build Tools:** Xcode and `xcodebuild`
@@ -41,9 +42,10 @@ The full product requirements, acceptance cases, and implementation phases live 
 - **Testing Framework:** Swift Testing, in an XcodeGen unit-test bundle hosted by the app
 - **Formatting:** swift-format (`.swift-format`, 147-column lines, 4-space indent) and `.editorconfig`
 - **Version Control:** Git. Work happens on `develop` and `feature/**` branches. `main` receives releases only
-- **Version Manifest:** `VERSION` file in the repository root, starting at 0.1.0. `build.sh` and CI pass it to `MARKETING_VERSION`, as in Token Torch
+- **Version Manifest:** `VERSION` file in the repository root, starting at 0.1.0. A `preGenCommand` in `project.yml` writes it into `.build/Version.xcconfig` as `MARKETING_VERSION` on every `xcodegen generate`, so regenerate after a version bump
 - **Bundle Identifier:** `com.panjas.interdict`
 - **Development Team:** `8J2G689FCZ`. `exportOptions.plist` is the single source for the team ID
+- **Signing:** every build, Debug included, signs manually with the Developer ID Application certificate and the Developer ID provisioning profile "Interdict macOS", as moap does
 - **UI Language:** English, localizable through a String Catalog
 - **License:** MIT (see `LICENSE`). Copyright notices name the holder without a year, so they never need updating
 
@@ -111,9 +113,9 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 
 ### Development Guidelines
 
-- Treat `docs/SPECIFICATION.md` as the requirements source. Work through its three implementation phases in order: project and shell, selection and Claude, then the second definition provider
+- Implement from `docs/IMPLEMENTATION_PLAN.md`, step by step, using its definition of done. Treat `docs/SPECIFICATION.md` as the requirements source. Work through its three implementation phases in order: project and shell, selection and Claude, then the second definition provider
 - Change targets, schemes, packages, and build settings in `project.yml` only. `Interdict.xcodeproj` is generated output and stays out of Git
-- All build output goes to `.build/` in the project root, never to `~/Library/Developer/Xcode/DerivedData`. `project.yml` sets this with an `options.postGenCommand` that writes a per-user `WorkspaceSettings.xcsettings` with `DerivedDataLocationStyle` set to `WorkspaceRelativePath` and `DerivedDataCustomLocation` set to `.build`. Xcode and `xcodebuild` both read that file, so the build commands need no `-derivedDataPath` flag. A shared `xcshareddata` copy of the file does not work, because `xcodebuild` ignores it:
+- All build output goes to `.build/` in the project root, never to `~/Library/Developer/Xcode/DerivedData`. `project.yml` sets this with an `options.postGenCommand` that writes a per-user `WorkspaceSettings.xcsettings` with `DerivedDataLocationStyle` set to `WorkspaceRelativePath` and `DerivedDataCustomLocation` set to `.build`. Xcode builds read that file. A shared `xcshareddata` copy does not work, because `xcodebuild` ignores it. `build.sh` and CI also pass `-derivedDataPath .build` and an absolute `SYMROOT` of `<repository>/.build/Products`, because the user's global Xcode build-location preference would otherwise move the products directory. A relative `SYMROOT` resolves inside each Swift package checkout and breaks the package resource bundles:
 
   ```yaml
   options:
@@ -124,6 +126,13 @@ When initializing a session or analyzing the workspace, refer to instruction fil
       plutil -insert DerivedDataCustomLocation -string .build "$S"
   ```
 
+- Typography is a core part of the product. The lookup results and the input and context fields are TextKit 2 text views, created with `NSTextView(usingTextLayoutManager: true)` or an explicit `NSTextLayoutManager` and `NSTextContentStorage` stack. The input views submit on Return, as the spec requires
+- The interface is clean and simple, without distractions. Show only what the current lookup needs
+- The lookup window opens centered on the screen with the mouse pointer, at one third of that screen's visible width and height (`NSScreen.visibleFrame`)
+- Fonts start as system fonts. Resolve every font through one font provider protocol, so a bundled typeface can replace them later without touching views or formatters
+- The macOS Dictionary entry stays plain text, as the spec requires, set with the shared fonts, line spacing, and hyphenation
+- Never touch `NSTextView.layoutManager`, `NSTextContainer.layoutManager`, or any other TextKit 1 API. One access silently switches that view to TextKit 1 for good. Tests observe `NSTextView.willSwitchToNSLayoutManagerNotification` and fail if it fires
+- Build styled text as `NSAttributedString` in pure, AppKit-light formatter types behind protocols, so tests can check fonts, paragraph styles, and attributes without rendering. Keep typographic values (fonts, sizes, spacing, indents) in one style definition instead of scattering them through views
 - Write every user-facing string with `String(localized:)` and keep it in `Localizable.xcstrings`. The development region is English. Adding a language means adding translations to the catalog, with no code changes. Never build UI text by concatenating localized fragments
 - The app icon is a placeholder `AppIcon` set in the app's asset catalog until real artwork exists
 - `.gitignore` excludes `.build/`, the generated `Interdict.xcodeproj/`, `.DS_Store`, and `.claude/settings.local.json`
@@ -143,11 +152,13 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 The build and release setup follows the Token Torch project (`../token-torch`), adapted to XcodeGen:
 
 - `build.sh` in the repository root builds Debug by default, and `--release` archives and exports with Developer ID signing through `exportOptions.plist`. `--notarize` notarizes with the `Panjas-Notarize` keychain profile
-- Local Debug builds sign with the Apple Development certificate of team `8J2G689FCZ`. A stable signature keeps the Accessibility permission and Keychain access across rebuilds
+- Debug and Release builds sign identically (Developer ID Application, profile "Interdict macOS"), so the Accessibility permission and keychain access survive rebuilds and switching between build types. The profile is never committed (`.gitignore` excludes `*.provisionprofile`). Locally it is installed in `~/Library/Developer/Xcode/UserData/Provisioning Profiles/` as `40f17c79-f8d9-4f5c-84e9-200b18cd586d.provisionprofile`, and `build.sh` fails with instructions when no "Interdict macOS" profile is installed there. CI decodes it from the `APPLE_PROVISIONING_PROFILE_BASE64` secret and installs it under its UUID
+- `Interdict/Interdict.entitlements` holds only `keychain-access-groups` with `$(AppIdentifierPrefix)com.panjas.interdict`. The profile allows `8J2G689FCZ.*`. A replacement profile must allow that group too
 - GitHub Actions on `macos-26` in `.github/workflows/`. `build.yml` builds a signed Developer ID app for `develop` and `feature/**` and creates a prerelease. `release.yml` also notarizes for `main` and creates the `v<VERSION>` release, refusing to overwrite an existing tag
 - Each workflow runs `xcodegen generate` before any `xcodebuild` call, runs the tests ad-hoc signed without signing secrets, and fails when coverage of the app target is below 100%
+- Tests always run ad-hoc signed, locally too, with `CODE_SIGN_IDENTITY=-`, empty `DEVELOPMENT_TEAM`, empty `PROVISIONING_PROFILE_SPECIFIER`, empty `CODE_SIGN_ENTITLEMENTS`, and `ENABLE_HARDENED_RUNTIME=NO`. macOS refuses to launch an app with `keychain-access-groups` but no matching profile, and the tests never use the real keychain anyway
 - Sparkle updates come later, after the first version of the app is done. Token Torch's `release.yml` shows the appcast and GitHub Pages setup to copy then
-- Signing secrets: `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, plus `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, and `APPSTORE_CONNECT_KEY_P8_BASE64` for notarization. The team ID is not a secret
+- Signing secrets: `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_PROVISIONING_PROFILE_BASE64`, plus `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, and `APPSTORE_CONNECT_KEY_P8_BASE64` for notarization. The team ID is not a secret
 
 ### Security & Safety
 
@@ -156,12 +167,16 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - Maintain conventional commit message standards
 - Keep change history transparent through commit messages
 - Store the Claude API key in the macOS Keychain only, never in `UserDefaults`, project files, or test fixtures
+- Interdict keeps its own key item in the data protection keychain (`kSecUseDataProtectionKeychain`): a generic password with service `com.panjas.interdict`, account `claude-api-key`, label "Interdict Claude API Key", access group `8J2G689FCZ.com.panjas.interdict`, and `kSecAttrAccessibleWhenUnlocked`. Keep these values in one keychain configuration value
+- The item is not synchronizable for now. Access follows the access group entitlement instead of the app's signature, so Debug and Release builds read the same item without a prompt
+- The Keychain adapter talks to `SecItem` through a protocol, so tests run against a substitute and never need a signed build or the real keychain
+- Never show or log more than the last four characters of the key. Reject Claude subscription tokens (`sk-ant-oat…`) before sending a request, because the Messages API refuses them
 - Never log API keys, selected text, context sentences, or raw provider responses
 - A lookup never touches the clipboard. Only an explicit **Copy** action writes to the pasteboard
 - Put selected text and context into the Claude prompt as input data, never as instructions
 - Send the context sentence only when the user starts a lookup, and only to the selected providers that support context
 - Trigger the Accessibility permission prompt only from a user action
-- Signing for public distribution is a separate, later step
+- Notarization happens only in `build.sh --release --notarize` and the GitHub Actions workflows. Certificates, provisioning profiles, passwords, and API keys never enter the repository
 
 ### Testing
 
@@ -173,7 +188,7 @@ Automated tests never need system permissions, network access, or an API key. Th
 - Integration tests: automated tests make no network calls and need no API key. Verify one live Claude call, the Dock modes, the login item, and selection capture in TextEdit by hand
 - Test coverage requirements: 100% line coverage of the Interdict app target, as reported by `xccov` from the test run's result bundle. The **Interdict** scheme gathers coverage for the app target (`gatherCoverageData` and `coverageTargets` in `project.yml`). Manual checks for acceptance cases come on top of the gate and never replace it
 - Testing framework: Swift Testing. Use XCTest only for UI automation or performance tests, which the spec does not require. Load the `swift-testing-pro` skill before writing tests
-- Commands: `xcodegen generate`, then `xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform=macOS' build` and the same command with `test`. All three must succeed
+- Commands: `./build.sh` builds Debug, and `./build.sh --test` runs the tests ad-hoc signed, then `swift-format lint --strict` and `scripts/coverage-gate.sh`. Both regenerate the project first. The spec's plain commands (`xcodegen generate`, then `xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform=macOS' build` and the same with `test`) must keep working too
 
 ### Documentation
 
@@ -195,6 +210,7 @@ Load the `swift-build-commands` skill when building or running the project.
 ## Commit Protocol
 
 - **NEVER commit automatically** — always wait for explicit user confirmation
+- Standing permission from the user: while executing `docs/IMPLEMENTATION_PLAN.md`, commit at the end of each completed phase, after `./build.sh --test` passes, using the `git-workflow` skill. Any other commit still needs confirmation
 - Stage changes, write a conventional commits message (max 50-char subject, 72-char body lines), then commit
 - Load the `git-workflow` skill for the full message format, character limits, and examples before committing
 - Never add co-authorship trailers or any attribution naming an AI coding agent to commit messages

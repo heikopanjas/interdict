@@ -9,3 +9,6 @@ Interdict.xcodeproj/
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# Provisioning profiles are installed locally and in CI, never committed
+*.provisionprofile

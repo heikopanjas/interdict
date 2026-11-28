@@ -1,0 +1,99 @@
+name: Interdict
+
+options:
+  bundleIdPrefix: com.panjas
+  developmentLanguage: en
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+  # VERSION is the single source of the app version. Writing it into an xcconfig on every generate keeps
+  # MARKETING_VERSION current however the project is generated.
+  preGenCommand: >-
+    mkdir -p .build &&
+    printf 'MARKETING_VERSION = %s\n' "$(tr -d '[:space:]' < VERSION)" > .build/Version.xcconfig
+  # Xcode builds read this per-user setting and put all derived data in .build. xcodebuild ignores a shared copy.
+  postGenCommand: >-
+    S="Interdict.xcodeproj/project.xcworkspace/xcuserdata/$USER.xcuserdatad/WorkspaceSettings.xcsettings" &&
+    mkdir -p "$(dirname "$S")" && rm -f "$S" && plutil -create xml1 "$S" &&
+    plutil -insert DerivedDataLocationStyle -string WorkspaceRelativePath "$S" &&
+    plutil -insert DerivedDataCustomLocation -string .build "$S"
+
+configFiles:
+  Debug: .build/Version.xcconfig
+  Release: .build/Version.xcconfig
+
+settings:
+  base:
+    ARCHS: arm64
+    CURRENT_PROJECT_VERSION: 1
+    DEVELOPMENT_TEAM: 8J2G689FCZ
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    SWIFT_VERSION: "6.0"
+
+packages:
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    exactVersion: 3.1.0
+
+targets:
+  Interdict:
+    type: application
+    platform: macOS
+    sources:
+      - Interdict
+    dependencies:
+      - package: KeyboardShortcuts
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Interdict/Interdict.entitlements
+        CODE_SIGN_IDENTITY: Developer ID Application
+        CODE_SIGN_STYLE: Manual
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Interdict
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.reference
+        INFOPLIST_KEY_NSPrincipalClass: NSApplication
+        PRODUCT_BUNDLE_IDENTIFIER: com.panjas.interdict
+        PRODUCT_NAME: Interdict
+        PROVISIONING_PROFILE_SPECIFIER: Interdict macOS
+
+  InterdictTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - InterdictTests
+    dependencies:
+      - target: Interdict
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: Developer ID Application
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.panjas.interdict.tests
+        PROVISIONING_PROFILE_SPECIFIER: ""
+
+schemes:
+  Interdict:
+    build:
+      targets:
+        Interdict: all
+        InterdictTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: true
+      coverageTargets:
+        - Interdict
+      targets:
+        - InterdictTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
