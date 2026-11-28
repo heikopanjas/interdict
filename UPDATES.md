@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-28 (v0.3.0, phase 6 selection capture 17:43)
+
+- the shortcut reads the focused element's selected text through accessibility off the main actor, with a 0.25 second messaging timeout per call, before interdict shows or activates anything
+- a captured selection is looked up right away; denied permission, no selection, and unreadable apps open manual entry with their own hint
+- added the accessibility row to the general tab and the hint link, both asking for access with the prompt option and opening the privacy pane, only from a user action
+- kAXTrustedCheckOptionPrompt is a global that swift 6 rejects as shared mutable state, so its documented value AXTrustedCheckOptionPrompt is used
+- lookups never touch the clipboard, which a test checks for the whole shortcut flow
+- version bump: 0.2.0 to 0.3.0 (MINOR - selection capture is new user-visible behavior)
+
 ### 2026-11-28 (v0.2.0, phase 5 app shell 17:40)
 
 - added the lookup window: term and context input, results, a settings button, escape to close, and placement at a third of the screen under the pointer

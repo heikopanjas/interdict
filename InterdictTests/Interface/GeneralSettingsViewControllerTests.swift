@@ -9,9 +9,7 @@ struct GeneralSettingsViewControllerTests {
     let test = TestEnvironment()
 
     func makeController() -> GeneralSettingsViewController {
-        let dockIcon = DockIconController(preferences: self.test.preferences, application: self.test.application)
-        let loginItem = LoginItemController(service: self.test.loginItem, settingsOpener: LoginItemSettingsOpenerSpy.self)
-        let controller = GeneralSettingsViewController(dockIcon: dockIcon, loginItem: loginItem, terminator: self.test.terminator)
+        let controller = self.test.makeGeneralSettings()
         _ = controller.view
         return controller
     }
@@ -77,6 +75,21 @@ struct GeneralSettingsViewControllerTests {
     @Test(arguments: [(LoginItemStatus.enabled, true), (.disabled, true), (.requiresApproval, false), (.notFound, false)])
     func statusTextExplainsOnlyWhatNeedsAttention(status: LoginItemStatus, isEmpty: Bool) {
         #expect(GeneralSettingsViewController.statusText(for: status, error: nil).isEmpty == isEmpty)
+    }
+
+    @Test func trustedAppHidesTheAccessibilityButton() {
+        let controller = self.makeController()
+        #expect(controller.accessibilityStatusLabel.stringValue == "Allowed to read selected text")
+        #expect(controller.accessibilityButton.isHidden == true)
+    }
+
+    @Test func untrustedAppOffersTheAccessibilitySettings() {
+        self.test.accessibility.isTrusted = false
+        let controller = self.makeController()
+        #expect(controller.accessibilityStatusLabel.stringValue.hasPrefix("Not allowed") == true)
+        #expect(controller.accessibilityButton.isHidden == false)
+        controller.openAccessibilitySettings(controller.accessibilityButton)
+        #expect(self.test.urlOpener.openedURLs == [AccessibilityAccess.settingsURL].compactMap { $0 })
     }
 
     @Test func quitButtonQuitsTheApp() {

@@ -7,13 +7,16 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
     internal let lookupWindow: LookupWindowController
     internal let settingsWindow: SettingsWindowController
     internal let dockIcon: DockIconController
+    internal let accessibilityAccess: AccessibilityAccess
     internal private(set) var launchContext: LaunchContext = .explicit
 
     internal init(environment: AppEnvironment) {
         self.environment = environment
         self.dockIcon = DockIconController(preferences: environment.preferences, application: environment.application)
+        self.accessibilityAccess = AccessibilityAccess(api: environment.accessibility, urlOpener: environment.urlOpener)
         let loginItem = LoginItemController(service: environment.loginItemService, settingsOpener: environment.loginItemSettings)
-        let general = GeneralSettingsViewController(dockIcon: self.dockIcon, loginItem: loginItem, terminator: environment.terminator)
+        let general = GeneralSettingsViewController(
+            dockIcon: self.dockIcon, loginItem: loginItem, accessibility: self.accessibilityAccess, terminator: environment.terminator)
         self.settingsWindow = SettingsWindowController(
             panes: [general], application: environment.application, notifications: environment.notifications)
         self.lookupWindow = LookupWindowController(
@@ -22,6 +25,9 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
         super.init()
         self.lookupWindow.openSettings = { [weak self] in
             self?.settingsWindow.show()
+        }
+        self.lookupWindow.openAccessibilitySettings = { [weak self] in
+            self?.accessibilityAccess.requestAccess()
         }
     }
 
@@ -33,7 +39,7 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
         self.dockIcon.applyPreference()
         MainMenu.install(in: self.environment.menuHost, actions: self)
         LookupShortcut(registry: self.environment.shortcuts).register { [weak self] in
-            self?.shortcutPressed()
+            _ = self?.shortcutPressed()
         }
         // A login launch stays quiet. An explicit launch opens the window for manual entry. Neither starts a lookup.
         if self.launchContext == .explicit {
@@ -58,7 +64,26 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
         self.settingsWindow.show()
     }
 
-    internal func shortcutPressed() -> Void {
-        self.lookupWindow.showManualEntry(.manualEntry)
+    /// Captures the selection before Interdict activates, then looks it up or opens manual entry with the reason.
+    @discardableResult
+    internal func shortcutPressed() -> Task<Void, Never> {
+        let selection = self.environment.selection
+        return Task { [weak self] in
+            let result = await selection.captureSelection()
+            self?.show(result)
+        }
+    }
+
+    internal func show(_ result: SelectionResult) -> Void {
+        switch result {
+            case .text(let text):
+                self.lookupWindow.lookUp(text)
+            case .permissionDenied:
+                self.lookupWindow.showManualEntry(.permissionDenied)
+            case .noSelection:
+                self.lookupWindow.showManualEntry(.noSelection)
+            case .unreadable:
+                self.lookupWindow.showManualEntry(.unreadableSelection)
+        }
     }
 }

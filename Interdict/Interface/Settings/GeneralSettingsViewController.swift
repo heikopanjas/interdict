@@ -9,15 +9,21 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
     internal let launchAtLoginCheckbox = NSButton(checkboxWithTitle: String(localized: "Launch at Login"), target: nil, action: nil)
     internal let loginStatusLabel = NSTextField(wrappingLabelWithString: "")
     internal let loginItemsButton = NSButton(title: String(localized: "Open Login Items Settings"), target: nil, action: nil)
+    internal let accessibilityStatusLabel = NSTextField(labelWithString: "")
+    internal let accessibilityButton = NSButton(title: String(localized: "Open Accessibility Settings"), target: nil, action: nil)
     internal let quitButton = NSButton(title: String(localized: "Quit Interdict"), target: nil, action: nil)
 
     private let dockIcon: DockIconController
     private let loginItem: LoginItemController
+    private let accessibility: AccessibilityAccess
     private let terminator: any ApplicationTerminating
 
-    internal init(dockIcon: DockIconController, loginItem: LoginItemController, terminator: any ApplicationTerminating) {
+    internal init(
+        dockIcon: DockIconController, loginItem: LoginItemController, accessibility: AccessibilityAccess, terminator: any ApplicationTerminating
+    ) {
         self.dockIcon = dockIcon
         self.loginItem = loginItem
+        self.accessibility = accessibility
         self.terminator = terminator
         super.init(nibName: nil, bundle: nil)
     }
@@ -41,6 +47,8 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
         self.launchAtLoginCheckbox.action = #selector(self.launchAtLoginToggled(_:))
         self.loginItemsButton.target = self
         self.loginItemsButton.action = #selector(self.openLoginItemsSettings(_:))
+        self.accessibilityButton.target = self
+        self.accessibilityButton.action = #selector(self.openAccessibilitySettings(_:))
         self.quitButton.target = self
         self.quitButton.action = #selector(self.quit(_:))
         self.loginStatusLabel.textColor = .secondaryLabelColor
@@ -52,6 +60,8 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
             [NSGridCell.emptyContentView, self.launchAtLoginCheckbox],
             [NSGridCell.emptyContentView, self.loginStatusLabel],
             [NSGridCell.emptyContentView, self.loginItemsButton],
+            [NSTextField(labelWithString: String(localized: "Accessibility:")), self.accessibilityStatusLabel],
+            [NSGridCell.emptyContentView, self.accessibilityButton],
             [NSGridCell.emptyContentView, self.quitButton]
         ])
         grid.column(at: 0).xPlacement = .trailing
@@ -76,6 +86,11 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
         self.loginStatusLabel.stringValue = Self.statusText(for: status, error: self.loginItem.lastError)
         self.loginStatusLabel.isHidden = self.loginStatusLabel.stringValue.isEmpty
         self.loginItemsButton.isHidden = status != .requiresApproval
+        let isTrusted = self.accessibility.isTrusted
+        self.accessibilityStatusLabel.stringValue =
+            (isTrusted == true)
+            ? String(localized: "Allowed to read selected text") : String(localized: "Not allowed. Interdict cannot read selected text.")
+        self.accessibilityButton.isHidden = isTrusted
     }
 
     @objc internal func dockIconToggled(_ sender: NSButton) -> Void {
@@ -90,6 +105,10 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
 
     @objc internal func openLoginItemsSettings(_ sender: Any?) -> Void {
         self.loginItem.openLoginItemsSettings()
+    }
+
+    @objc internal func openAccessibilitySettings(_ sender: Any?) -> Void {
+        self.accessibility.requestAccess()
     }
 
     @objc internal func quit(_ sender: Any?) -> Void {

@@ -16,6 +16,8 @@ final class TestEnvironment {
     let appleEvents = AppleEventProviderStub()
     let shortcuts = ShortcutRegistrySpy()
     var screens = ScreenLocatorStub(visibleFrame: NSRect(x: 0, y: 0, width: 1200, height: 900))
+    var selection: any SelectionSource = SelectionSourceStub(result: .noSelection)
+    let accessibility = AccessibilityFake()
     var providers: [any LookupProvider] = [
         StubProvider(
             id: .claude, capabilities: .everything,
@@ -31,7 +33,19 @@ final class TestEnvironment {
             loginItemService: self.loginItem, loginItemSettings: LoginItemSettingsOpenerSpy.self, urlOpener: self.urlOpener,
             pasteboard: self.pasteboard,
             notifications: self.notifications, appleEvents: self.appleEvents, shortcuts: self.shortcuts.registry, screens: self.screens,
-            registry: ProviderRegistry(providers: self.providers), typography: Typography())
+            selection: self.selection, accessibility: self.accessibility.api, registry: ProviderRegistry(providers: self.providers),
+            typography: Typography())
+    }
+
+    var accessibilityAccess: AccessibilityAccess {
+        return AccessibilityAccess(api: self.accessibility.api, urlOpener: self.urlOpener)
+    }
+
+    func makeGeneralSettings() -> GeneralSettingsViewController {
+        let dockIcon = DockIconController(preferences: self.preferences, application: self.application)
+        let loginItem = LoginItemController(service: self.loginItem, settingsOpener: LoginItemSettingsOpenerSpy.self)
+        return GeneralSettingsViewController(
+            dockIcon: dockIcon, loginItem: loginItem, accessibility: self.accessibilityAccess, terminator: self.terminator)
     }
 
     func makeLookupWindow() -> LookupWindowController {

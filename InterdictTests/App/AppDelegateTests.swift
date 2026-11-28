@@ -47,11 +47,55 @@ struct AppDelegateTests {
         #expect(self.test.application.activationCount == 0)
     }
 
-    @Test func shortcutOpensTheLookupWindow() {
+    @Test func shortcutCapturesTheSelectionBeforeActivating() async {
+        let selection = GatedSelectionSource(result: .text("yield"))
+        self.test.selection = selection
+        let delegate = self.launch(asLoginItem: true)
+        defer { delegate.lookupWindow.window.close() }
+
+        let task = delegate.shortcutPressed()
+        #expect(delegate.lookupWindow.window.isVisible == false)
+        #expect(self.test.application.activationCount == 0)
+        selection.open()
+        await task.value
+
+        #expect(delegate.lookupWindow.window.isVisible == true)
+        #expect(self.test.application.activationCount == 1)
+        #expect(delegate.lookupWindow.termView.string == "yield")
+        #expect(delegate.lookupWindow.coordinator.state?.request.input.text == "yield")
+        #expect(self.test.pasteboard.clearCount == 0)
+        #expect(self.test.pasteboard.writtenStrings.isEmpty == true)
+    }
+
+    @Test func registeredShortcutCapturesTheSelection() async {
+        let selection = GatedSelectionSource(result: .noSelection)
+        self.test.selection = selection
         let delegate = self.launch(asLoginItem: true)
         defer { delegate.lookupWindow.window.close() }
         self.test.shortcuts.press(.lookup)
+        #expect(delegate.lookupWindow.window.isVisible == false)
+        selection.open()
+        await delegate.shortcutPressed().value
         #expect(delegate.lookupWindow.window.isVisible == true)
+    }
+
+    @Test(arguments: [
+        (SelectionResult.permissionDenied, "Accessibility access"), (.noSelection, "No text was selected"),
+        (.unreadable, "could not read the selection")
+    ])
+    func missingSelectionOpensManualEntryWithTheReason(result: SelectionResult, hint: String) {
+        let delegate = self.launch(asLoginItem: true)
+        defer { delegate.lookupWindow.window.close() }
+        delegate.show(result)
+        #expect(delegate.lookupWindow.window.isVisible == true)
+        #expect(delegate.lookupWindow.resultsView.string.contains(hint) == true)
+        #expect(delegate.lookupWindow.coordinator.state == nil)
+    }
+
+    @Test func accessibilityHintLinkAsksForAccess() {
+        let delegate = self.launch(asLoginItem: true)
+        delegate.lookupWindow.perform(.openAccessibilitySettings)
+        #expect(self.test.urlOpener.openedURLs.count == 1)
     }
 
     @Test func reopeningRevealsTheLookupWindow() {

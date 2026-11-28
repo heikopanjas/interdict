@@ -16,6 +16,8 @@ internal struct AppEnvironment {
     internal let appleEvents: any AppleEventProviding
     internal let shortcuts: ShortcutRegistry
     internal let screens: any ScreenLocating
+    internal let selection: any SelectionSource
+    internal let accessibility: AccessibilityAPI
     internal let registry: ProviderRegistry
     internal let typography: Typography
 
@@ -34,6 +36,6 @@ internal struct AppEnvironment {
             loginItemService: SMAppService.mainApp, loginItemSettings: SMAppService.self, urlOpener: NSWorkspace.shared,
             pasteboard: NSPasteboard.general,
             notifications: NotificationCenter.default, appleEvents: NSAppleEventManager.shared(), shortcuts: .live, screens: SystemScreenLocator(),
-            registry: registry, typography: Typography())
+            selection: AccessibilitySelectionSource(api: .live), accessibility: .live, registry: registry, typography: Typography())
     }
 }

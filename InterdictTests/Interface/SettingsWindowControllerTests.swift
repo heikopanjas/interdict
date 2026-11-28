@@ -8,9 +8,7 @@ struct SettingsWindowControllerTests {
     let test = TestEnvironment()
 
     func makeGeneral() -> GeneralSettingsViewController {
-        let dockIcon = DockIconController(preferences: self.test.preferences, application: self.test.application)
-        let loginItem = LoginItemController(service: self.test.loginItem, settingsOpener: LoginItemSettingsOpenerSpy.self)
-        return GeneralSettingsViewController(dockIcon: dockIcon, loginItem: loginItem, terminator: self.test.terminator)
+        return self.test.makeGeneralSettings()
     }
 
     @Test func showRefreshesActivatesAndOpensTheWindow() {
