@@ -23,6 +23,7 @@ internal final class Preferences {
         case readsSelectedText
         case copiesSelectionAsFallback
         case usesClipboardAsFallback
+        case hasLaunchedBefore
     }
 
     private let store: any KeyValueStoring
@@ -99,6 +100,16 @@ internal final class Preferences {
         }
         set {
             self.store.set(newValue, forKey: Key.usesClipboardAsFallback.rawValue)
+        }
+    }
+
+    /// Whether Interdict has launched before. The first launch opens Settings for the initial setup.
+    internal var hasLaunchedBefore: Bool {
+        get {
+            return (self.store.object(forKey: Key.hasLaunchedBefore.rawValue) as? Bool) ?? false
+        }
+        set {
+            self.store.set(newValue, forKey: Key.hasLaunchedBefore.rawValue)
         }
     }
 

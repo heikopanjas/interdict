@@ -78,7 +78,7 @@ scripts/
   build.yml                      develop and feature/** builds and prereleases
   release.yml                    main: notarized release
 Interdict/
-  App/                           main.swift, AppDelegate, AppEnvironment, MainMenu, LaunchContext
+  App/                           main.swift, AppDelegate, AppEnvironment, MainMenu
   Interface/Lookup/              LookupWindowController, LookupViewController, WindowPlacement
   Interface/Settings/            SettingsWindowController and one view controller per tab
   Text/                          Typography, FontProvider, formatters, TextKit 2 views
@@ -326,10 +326,10 @@ Tests: pattern D tests for `UserDefaults` and `NSPasteboard`, and the doubles' o
 
 Tests: construct each live table once, run the pattern C smoke tests for `DCSCopyTextDefinition` and for `AXIsProcessTrustedWithOptions` without the prompt option, and test the Dictionary closure's range and CFString handling with a fake underlying function. The Dictionary closure has a body, so it gets its own unit-testable helper.
 
-### Step 1.3: Notifications and launch context
+### Step 1.3: Notifications
 
 - `NotificationObserving`, a protocol over `NotificationCenter.addObserver(forName:object:queue:using:)`, with `NotificationCenter` conforming (pattern A).
-- `LaunchContext`, an enum with `explicit` and `loginItem`. `LaunchContextReader` reads the current Apple event from `NSAppleEventManager` through a small protocol. The launch counts as `loginItem` when the event is `kAEOpenApplication` and its `keyAEPropData` parameter equals `keyAELaunchedAsLogInItem`, and as `explicit` otherwise. Tests use built `NSAppleEventDescriptor` values for both cases and for a missing event.
+- Launches are not told apart. macOS does not mark `SMAppService` launches with `keyAELaunchedAsLogInItem`, so the `LaunchContext` detection built here was removed in 0.20.0. `Preferences.hasLaunchedBefore` marks the first launch instead.
 
 ## Phase 2: Preferences and domain model
 
@@ -442,11 +442,10 @@ Goal: the spec's phase 1, a working Dock app with a lookup window, Settings, sho
   - Edit menu: Undo, Redo, Cut, Copy, Paste, Paste and Match Style, Delete, Select All. The text views need it for the standard shortcuts.
   - Window menu.
 - `AppDelegate`:
-  - `applicationWillFinishLaunching` reads the `LaunchContext`.
-  - `applicationDidFinishLaunching` applies the Dock preference, installs the menu, and registers the shortcut. It opens the lookup window for manual entry only for an explicit launch. A login launch stays quiet. A launch never starts a provider request.
-  - `applicationShouldHandleReopen(_:hasVisibleWindows:)` opens or reveals the lookup window, in both Dock modes. Opening the running app from Finder, Spotlight, or the Dock sends this reopen event.
+  - `applicationDidFinishLaunching` applies the Dock preference, installs the menu, and registers the shortcut. On the first launch it sets `Preferences.hasLaunchedBefore` and opens Settings. Every later launch stays quiet. A launch never starts a provider request.
+  - `applicationShouldHandleReopen(_:hasVisibleWindows:)` reveals the lookup window when `ReopenSourceReader` finds that the Dock sent the reopen event, and opens Settings otherwise. Opening the running app from Finder, Spotlight, or the Dock sends this reopen event.
   - `applicationShouldTerminateAfterLastWindowClosed` returns `false`.
-- Tests drive the delegate methods directly with doubles: explicit versus login launch, reopen, menu item actions and shortcuts, and no request at launch.
+- Tests drive the delegate methods directly with doubles: first versus later launch, reopen, menu item actions and shortcuts, and no request at launch.
 
 ### Step 5.3: Settings window, General tab
 
@@ -558,10 +557,10 @@ An agent cannot do these. Collect the results in `UPDATES.md`, and turn every fa
 
 | Case | What to check |
 | --- | --- |
-| Fresh install, explicit launch | Dock icon visible, manual input focused, Launch at Login off |
-| Show Dock Icon | Off hides the icon and on restores it right away. Survives a relaunch. With the icon hidden, both the shortcut and opening from Finder reach Settings through the lookup window |
+| Fresh install, first launch | Settings open, Dock icon visible, Launch at Login off. Later launches open no window. A Dock click brings up the lookup window, and opening the running app again from Finder opens Settings |
+| Show Dock Icon | Off hides the icon and on restores it right away. Survives a relaunch. With the icon hidden, opening from Finder opens Settings, and the shortcut reaches it through the lookup window |
 | Shortcut change | The new shortcut works while another app is active, the old one stops, and the new one survives a relaunch |
-| Launch at Login | Starts on the next login when enabled and approved, and not when disabled. Test with window restoration off, and confirm that hiding the Dock icon does not affect it. Confirm that a login launch is quiet. If macOS does not mark SMAppService launches with `keyAELaunchedAsLogInItem`, report it, and the fix step switches detection to a launch-time check of `SMAppService.mainApp.status` combined with the absence of an open event |
+| Launch at Login | Starts on the next login when enabled and approved, and not when disabled. Test with window restoration off, and confirm that hiding the Dock icon does not affect it. Confirm that a login launch is quiet |
 | Login item changed in System Settings | Returning to Interdict shows the real status, including Approval Required and failures |
 | Selection in TextEdit | The selected text appears, and the selection and clipboard are unchanged |
 | No selection, permission denied, incompatible app | Manual input with the right hint, and no request until submit |

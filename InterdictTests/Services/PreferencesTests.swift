@@ -17,6 +17,7 @@ struct PreferencesTests {
         #expect(preferences.readsSelectedText == false)
         #expect(preferences.copiesSelectionAsFallback == false)
         #expect(preferences.usesClipboardAsFallback == false)
+        #expect(preferences.hasLaunchedBefore == false)
     }
 
     @Test func valuesRoundTrip() {
@@ -32,6 +33,7 @@ struct PreferencesTests {
         preferences.typographySettings = Self.changedTypography
         preferences.copiesSelectionAsFallback = true
         preferences.usesClipboardAsFallback = true
+        preferences.hasLaunchedBefore = true
 
         #expect(preferences.showsDockIcon == false)
         #expect(preferences.termModel == ModelChoice(provider: .openAI, model: "gpt-test"))
@@ -43,6 +45,7 @@ struct PreferencesTests {
         #expect(preferences.typographySettings == Self.changedTypography)
         #expect(preferences.copiesSelectionAsFallback == true)
         #expect(preferences.usesClipboardAsFallback == true)
+        #expect(preferences.hasLaunchedBefore == true)
         #expect(Set(store.writtenKeys) == Set(Preferences.Key.allCases.map(\.rawValue)))
     }
 

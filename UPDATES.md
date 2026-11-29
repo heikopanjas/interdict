@@ -4,6 +4,18 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.20.0, quiet launches and reopen by source 12:58)
+
+- the first launch opens settings for the initial setup; every later launch, at login or by hand, opens no window
+- a dock click still brings up the lookup window; opening the running app again from finder, spotlight, or open now opens settings, so settings and quit stay reachable with the dock icon hidden
+- both send the same reopen apple event; a probe app showed that only the dock's comes from com.apple.dock, while finder and open send it through short-lived helper processes, so the sender's bundle id tells them apart
+- the sender pid is the test seam: a descriptor built in code cannot carry keysenderpidattr, so the nsappleeventmanager adapter reports the pid and tests stub it
+- rationale: a login launch opened the lookup window because macos does not mark smappservice launches with keyaelaunchedasloginitem, so the apple event detection always saw a manual launch; the launch context and its reader were removed
+- a new hasLaunchedBefore preference marks the first launch; installs that already ran see settings once after updating
+- the test host shares the bundle id and sets the flag on its own launch; delete the key to see the first launch again
+- agents.md now says the clipboard fallback is off by default, as it has been since 0.18.2
+- version bump: 0.19.1 to 0.20.0 (MINOR - new launch behavior)
+
 ### 2026-11-29 (v0.19.1, hyphenation and input after typography changes 03:15)
 
 - definitions, summaries, and passage translations hyphenate with a hyphenation factor of 1 instead of the system default, which in textkit 2 hardly ever hyphenated wide ragged lines: a long german paragraph got no hyphen at 830 points with the default and one with factor 1. lines of about 110 characters are mostly full, so hyphens stay rare at that width

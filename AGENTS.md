@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-11-28
+**Last updated:** 2026-11-29
 
 <!-- {preamble} -->
 
@@ -23,6 +23,7 @@ Key features:
 - Every lookup is a single request to the chosen model, so each translation stays grouped with its definition or summary. Never split a lookup across providers again: separate requests broke the grouping
 - Manual input when no selection can be read
 - Dock app with a setting to hide the Dock icon, and an optional login item
+- The first launch opens Settings for the initial setup (`Preferences.hasLaunchedBefore`). Every later launch, at login or by hand, opens no window. A Dock click brings up the lookup window. Opening the running app again from Finder, Spotlight, or `open` opens Settings, where the user can also quit
 - Sixteen languages (Chinese (Simplified), Chinese (Traditional), Dutch, English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Swedish, Turkish, and Ukrainian), each a `Language` case whose raw value is its BCP 47 code, plus automatic source language detection (`SourceLanguage.automatic`, shown as Any Language). Word counts and input shortening use the system's word segmentation, so text without spaces, such as Chinese or Japanese, is measured in words too
 
 The full product requirements, acceptance cases, and implementation phases live in `docs/SPECIFICATION.md`. Read it before implementing a feature. The first release is for personal use.
@@ -136,6 +137,8 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 - The app icon is an eggshell white (#F0EAD6) rounded square with a black calligraphic capital I in Apple Chancery, placed by the letter's outline. `scripts/make-icon.swift` renders every `AppIcon` size into the asset catalog; change the artwork there and rerun it, never edit the PNGs by hand
 - `.gitignore` excludes `.build/`, the generated `Interdict.xcodeproj/`, `.DS_Store`, and `.claude/settings.local.json`
 - Build the UI with AppKit. Interdict is a Dock app without a menu bar status item. Use the standard app menu (**New Lookup**, **Settings…**, **Quit Interdict**) and offer **Settings…** in the lookup window
+- Never tell login launches from manual ones. macOS does not mark `SMAppService` launches with `keyAELaunchedAsLogInItem`, so Apple event detection opened the window at login. Launch behavior depends only on `Preferences.hasLaunchedBefore`
+- Dock clicks and repeated launches send the same reopen Apple event. `ReopenSourceReader` tells them apart by the sender's bundle ID: only the Dock's event comes from `com.apple.dock`. `NSAppleEventManager` reports the sender PID through `AppleEventSenderProviding`, because a descriptor built in a test cannot carry `keySenderPIDAttr`
 - Keep AppKit controllers, selection capture, lookup coordination, and provider adapters in separate components
 - Favor protocol-oriented design. Every dependency that touches the system, the network, storage, or another component is a protocol, injected through the initializer. Follow the protocol rules in the `swift-coding-conventions` skill
 - Reach system singletons (`URLSession.shared`, `UserDefaults.standard`, `SMAppService.mainApp`, `NSWorkspace.shared`, `NSPasteboard.general`, Keychain, and Accessibility calls) only inside thin adapters that conform to these protocols. All other code depends on the protocols
@@ -176,7 +179,7 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - Never show or log more than the last four characters of the key. Reject Claude subscription tokens (`sk-ant-oat…`) before sending a request, because the Messages API refuses them
 - Never log API keys, selected text, context sentences, or raw provider responses
 - `DiagnosticLog.selection` (subsystem `com.panjas.interdict`, category `selection`) records the steps of selection capture: Accessibility error codes, the selected range length, the result kind, and the copy fallback's outcome. Entries carry codes and booleans only. Read them with `/usr/bin/log show --last 10m --predicate 'subsystem == "com.panjas.interdict"'`
-- When no selection can be determined, the clipboard fallback (on by default) looks up the plain text already on the clipboard. It only reads, and it skips the case of missing Accessibility access
+- When no selection can be determined, the clipboard fallback (off by default) looks up the plain text already on the clipboard. It only reads, and it skips the case of missing Accessibility access
 - Safari ignores the synthetic ⌘C, so Safari selections reach Interdict through Accessibility or the clipboard fallback only
 - Synthetic ⌘C events carry the character "c" as well as the key code, because some apps, such as Ghostty, match shortcuts by character
 - A lookup leaves the clipboard untouched, except for the opt-in copy fallback. That fallback presses ⌘C only in apps that do not share their selection through Accessibility, and restores the previous clipboard contents right after reading the copy. An explicit **Copy** action writes to the pasteboard

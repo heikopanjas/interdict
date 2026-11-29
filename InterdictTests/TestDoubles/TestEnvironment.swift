@@ -14,7 +14,8 @@ final class TestEnvironment {
     let urlOpener = URLOpenerSpy()
     let pasteboard = PasteboardSpy()
     let notifications = NotificationCenter()
-    let appleEvents = AppleEventProviderStub()
+    let appleEvents = AppleEventSenderStub()
+    var runningApplications = RunningApplicationLocatorStub()
     let shortcuts = ShortcutRegistrySpy()
     var screens = ScreenLocatorStub(visibleFrame: NSRect(x: 0, y: 0, width: 1200, height: 900))
     var selection: any SelectionSource = SelectionSourceStub(result: .noSelection)
@@ -37,7 +38,8 @@ final class TestEnvironment {
             preferences: self.preferences, application: self.application, menuHost: self.menuHost, terminator: self.terminator,
             loginItemService: self.loginItem, loginItemSettings: LoginItemSettingsOpenerSpy.self, urlOpener: self.urlOpener,
             pasteboard: self.pasteboard,
-            notifications: self.notifications, appleEvents: self.appleEvents, shortcuts: self.shortcuts.registry, screens: self.screens,
+            notifications: self.notifications, appleEvents: self.appleEvents,
+            runningApplications: self.runningApplications, shortcuts: self.shortcuts.registry, screens: self.screens,
             selection: self.selection, copier: self.copier, clipboard: self.clipboard.pasteboard, accessibility: self.accessibility.api,
             apiKeys: [.claude: self.keychain], modelListings: self.modelListings,
             registry: ProviderRegistry(providers: self.providers))

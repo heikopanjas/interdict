@@ -13,7 +13,8 @@ internal struct AppEnvironment {
     internal let urlOpener: any URLOpening
     internal let pasteboard: any PasteboardWriting
     internal let notifications: any NotificationObserving
-    internal let appleEvents: any AppleEventProviding
+    internal let appleEvents: any AppleEventSenderProviding
+    internal let runningApplications: any RunningApplicationLocating
     internal let shortcuts: ShortcutRegistry
     internal let screens: any ScreenLocating
     internal let selection: any SelectionSource
@@ -48,7 +49,8 @@ internal struct AppEnvironment {
             preferences: Preferences(store: UserDefaults.standard), application: application, menuHost: application, terminator: application,
             loginItemService: SMAppService.mainApp, loginItemSettings: SMAppService.self, urlOpener: NSWorkspace.shared,
             pasteboard: NSPasteboard.general,
-            notifications: NotificationCenter.default, appleEvents: NSAppleEventManager.shared(), shortcuts: .live, screens: SystemScreenLocator(),
+            notifications: NotificationCenter.default, appleEvents: NSAppleEventManager.shared(),
+            runningApplications: SystemRunningApplicationLocator(), shortcuts: .live, screens: SystemScreenLocator(),
             selection: AccessibilitySelectionSource(api: .live), copier: SelectionCopier(pasteboard: NSPasteboard.general, keyboard: .live),
             clipboard: NSPasteboard.general,
             accessibility: .live, apiKeys: apiKeys, modelListings: modelProviders, registry: registry)

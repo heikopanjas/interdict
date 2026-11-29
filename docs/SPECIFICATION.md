@@ -46,9 +46,9 @@ Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveal
 ### Dock visibility and login behavior
 
 - Use the normal bundled-app configuration at launch. On the main thread, apply `.regular` when **Show Dock Icon** is on and `.accessory` when it is off via `NSApplication.setActivationPolicy(_:)`. Apply the saved preference during startup. If the policy change fails, show the effective state and keep the setting recoverable.
-- Handle explicit open and reopen events so the lookup window is accessible even when the Dock icon is hidden. In both modes, the global shortcut can open the window and its **Settings…** action can restore the Dock icon. Use standard AppKit app menus in regular mode.
+- Clicking the Dock icon brings up the lookup window. Opening the running app again, from Finder, Spotlight, or `open`, opens Settings, so Settings and **Quit Interdict** stay reachable even when the Dock icon is hidden. Both send the same reopen event, and only the Dock's comes from the Dock process. In both modes, the global shortcut opens the lookup window and its **Settings…** action can restore the Dock icon. Use standard AppKit app menus in regular mode.
 - Use `SMAppService.mainApp` for **Launch at Login**. Register when the user turns the setting on and unregister when they turn it off. Read `.status` when Settings opens, after changes, and when returning from System Settings. Show **Approval Required** with an **Open Login Items Settings** action when macOS reports `.requiresApproval`. Surface registration errors and show the effective status.
-- An identified login launch starts the app quietly and registers the global shortcut. An explicit launch opens the manual lookup window. A launch by itself makes no provider request. Dock visibility and login registration are independent.
+- The first launch opens Settings for the initial setup. Every later launch, at login or by hand, starts the app quietly and registers the global shortcut. macOS does not mark `SMAppService` launches as login launches, so the app does not tell them apart. A launch by itself makes no provider request. Dock visibility and login registration are independent.
 
 ## Text selection and context
 
@@ -115,8 +115,8 @@ xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform
 
 | Case | Expected result |
 | --- | --- |
-| Fresh install and explicit launch | The Dock icon is visible and manual input is available. Launch at Login is off. |
-| Toggle **Show Dock Icon** | Turning it off removes the icon and turning it on restores it immediately. The preference survives a relaunch. With the icon hidden, the global shortcut and opening the app from Finder both reach Settings through the lookup window. |
+| Fresh install and first launch | Settings opens. The Dock icon is visible and Launch at Login is off. Later launches open no window. A Dock click brings up the lookup window, and opening the running app again from Finder opens Settings. |
+| Toggle **Show Dock Icon** | Turning it off removes the icon and turning it on restores it immediately. The preference survives a relaunch. With the icon hidden, opening the app from Finder opens Settings, and the global shortcut reaches it through the lookup window. |
 | Record a different shortcut | The new shortcut works while another app is active. The old shortcut stops triggering Interdict. The new shortcut survives a relaunch. |
 | Toggle **Launch at Login** | The installed app starts on the next login when enabled and macOS has approved it. With the setting off, it does not start via login-item registration. Check both with macOS window restoration disabled and verify that hiding the Dock icon does not affect login registration. |
 | System Settings changes the login item | Returning to Interdict reflects the actual macOS status. Approval-required and failed registration states are visible. |

@@ -8,7 +8,6 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
     internal let settingsWindow: SettingsWindowController
     internal let dockIcon: DockIconController
     internal let accessibilityAccess: AccessibilityAccess
-    internal private(set) var launchContext: LaunchContext = .explicit
 
     internal init(environment: AppEnvironment) {
         self.environment = environment
@@ -48,24 +47,28 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
         }
     }
 
-    internal func applicationWillFinishLaunching(_ notification: Notification) -> Void {
-        self.launchContext = LaunchContextReader(events: self.environment.appleEvents).read()
-    }
-
     internal func applicationDidFinishLaunching(_ notification: Notification) -> Void {
         self.dockIcon.applyPreference()
         MainMenu.install(in: self.environment.menuHost, actions: self)
         LookupShortcut(registry: self.environment.shortcuts).register { [weak self] in
             _ = self?.shortcutPressed()
         }
-        // A login launch stays quiet. An explicit launch opens the window for manual entry. Neither starts a lookup.
-        if self.launchContext == .explicit {
-            self.lookupWindow.showManualEntry(.manualEntry)
+        // Only the first launch opens a window, Settings for the initial setup. Later launches, at login too, stay quiet.
+        if self.environment.preferences.hasLaunchedBefore == false {
+            self.environment.preferences.hasLaunchedBefore = true
+            self.settingsWindow.show()
         }
     }
 
     internal func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        self.lookupWindow.reveal()
+        // A Dock click brings up the lookup window. Opening the running app again, from Finder or Spotlight, leads to Settings,
+        // where the user can also quit.
+        switch ReopenSourceReader(events: self.environment.appleEvents, applications: self.environment.runningApplications).read() {
+            case .dock:
+                self.lookupWindow.reveal()
+            case .other:
+                self.settingsWindow.show()
+        }
         return false
     }
 
