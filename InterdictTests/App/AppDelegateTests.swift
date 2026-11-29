@@ -50,6 +50,7 @@ struct AppDelegateTests {
     @Test func shortcutCapturesTheSelectionBeforeActivating() async {
         let selection = GatedSelectionSource(result: .text("yield"))
         self.test.selection = selection
+        self.test.preferences.readsSelectedText = true
         let delegate = self.launch(asLoginItem: true)
         defer { delegate.lookupWindow.window.close() }
 
@@ -80,8 +81,8 @@ struct AppDelegateTests {
     }
 
     @Test(arguments: [
-        (SelectionResult.permissionDenied, "Accessibility access"), (.noSelection, "No text was selected"),
-        (.unreadable, "does not share its selection"), (.copyFailed, "neither read nor copy")
+        (SelectionResult.permissionDenied, "Accessibility access"),
+        (.unreadable, "does not share its selection")
     ])
     func missingSelectionOpensManualEntryWithTheReason(result: SelectionResult, hint: String) {
         let delegate = self.launch(asLoginItem: true)
@@ -92,9 +93,20 @@ struct AppDelegateTests {
         #expect(delegate.lookupWindow.coordinator.state == nil)
     }
 
+    @Test(arguments: [SelectionResult.noSelection, .copyFailed])
+    func nothingSelectedOpensAnEmptyManualEntry(result: SelectionResult) {
+        let delegate = self.launch(asLoginItem: true)
+        defer { delegate.lookupWindow.window.close() }
+        delegate.show(result)
+        #expect(delegate.lookupWindow.window.isVisible == true)
+        #expect(delegate.lookupWindow.resultsView.string.isEmpty == true)
+        #expect(delegate.lookupWindow.coordinator.state == nil)
+    }
+
     @Test func copyFallbackLooksUpTheCopiedText() async {
         self.test.selection = SelectionSourceStub(result: .unreadable)
         self.test.copier.text = "bond"
+        self.test.preferences.readsSelectedText = true
         self.test.preferences.copiesSelectionAsFallback = true
         let delegate = self.launch(asLoginItem: true)
         defer { delegate.lookupWindow.window.close() }
@@ -107,6 +119,7 @@ struct AppDelegateTests {
         self.test.selection = SelectionSourceStub(result: .unreadable)
         self.test.clipboard.pasteboard.clearContents()
         self.test.clipboard.pasteboard.setString("dividend", forType: .string)
+        self.test.preferences.usesClipboardAsFallback = true
         let delegate = self.launch(asLoginItem: true)
         defer { delegate.lookupWindow.window.close() }
         await delegate.shortcutPressed().value
@@ -149,5 +162,20 @@ struct AppDelegateTests {
         defer { delegate.settingsWindow.window.close() }
         delegate.lookupWindow.perform(.openSettings)
         #expect(delegate.settingsWindow.window.isVisible == true)
+    }
+
+    @Test func changedKeysReloadTheModelLists() async throws {
+        let listing = CountingModelListing()
+        self.test.modelListings = [listing]
+        let delegate = self.launch(asLoginItem: true)
+        let lookup = try #require(delegate.settingsWindow.panes[1] as? LookupSettingsViewController)
+        let keys = try #require(delegate.settingsWindow.panes[3] as? APIKeysViewController)
+        _ = lookup.view
+        #expect(keys.rows.map(\.provider) == [.claude])
+        keys.rows[0].onChange()
+        for _ in 0 ..< 1_000 where listing.calls < 2 {
+            await Task.yield()
+        }
+        #expect(listing.calls == 2)
     }
 }

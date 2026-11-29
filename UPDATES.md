@@ -4,6 +4,179 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.19.1, hyphenation and input after typography changes 03:15)
+
+- definitions, summaries, and passage translations hyphenate with a hyphenation factor of 1 instead of the system default, which in textkit 2 hardly ever hyphenated wide ragged lines: a long german paragraph got no hyphen at 830 points with the default and one with factor 1. lines of about 110 characters are mostly full, so hyphens stay rare at that width
+- a shortened input text is shortened again after a typography change, so a larger font no longer clips its last line
+- checked that passages follow the typography settings; translation weight applies to term translations only, since passage translations use the lighter reading style
+- version bump: 0.19.0 to 0.19.1 (PATCH - bug fixes)
+
+### 2026-11-29 (v0.19.0, typography settings 03:30)
+
+- a theme chooser (default, eggshell, oled) was built and then removed at the user's request before it was committed; the lookup window keeps the system colors
+- new typography tab, between lookup and api keys, with every text setting textkit 2 offers: reading font (new york, georgia, iowan old style, charter, palatino, baskerville, hoefler text, sf pro), translation weight, text size, figures, line spacing, paragraph spacing, character spacing, alignment, hyphenation, and ligatures; the font menu shows each name in its own typeface
+- a live preview renders a sample lookup with the real results formatter; restore defaults returns to the designed look and is enabled only when something differs
+- every choice is saved on its own preference key, so an unknown stored value resets only that choice; a change restyles the open lookup window at once, including the input height, which grows with the text size
+- figures apply where the font has both styles: new york switches between lining and old-style, georgia keeps its old-style figures
+- version bump: 0.18.3 to 0.19.0 (MINOR - new settings tab)
+
+### 2026-11-29 (v0.18.3, app icon 02:25)
+
+- the app icon is an eggshell white (#f0ead6) rounded square with a soft shadow and a near-black calligraphic capital i
+- compared apple chancery, zapfino, snell roundhand, and savoye let: zapfino's i reads as a slash and snell roundhand's as a t, savoye's thin strokes fade at 16 and 32 pixels, so apple chancery was chosen for its legibility at every size
+- scripts/make-placeholder-icon.swift became scripts/make-icon.swift; it takes an optional postscript font name and places the letter by its outline, since calligraphic letters have uneven side bearings
+- the icon uses a font bundled with macOS; before public distribution, check its license or redraw the letter
+- version bump: 0.18.2 to 0.18.3 (PATCH - artwork)
+
+### 2026-11-29 (v0.18.2, clipboard fallback off by default 02:10)
+
+- the clipboard fallback is off by default, like reading selections and the copy fallback; a fresh install opens the empty manual entry when the shortcut is pressed, and every source of text is opt-in
+- installs that never changed the setting read it as off after updating
+- version bump: 0.18.1 to 0.18.2 (PATCH - default changed)
+
+### 2026-11-29 (v0.18.1, clipboard setting wording 02:05)
+
+- the clipboard checkbox reads "look up the clipboard text when no selected text is available" instead of "look up the clipboard when no selection can be read", which no longer fit once reading selections became optional: with reading off, nothing is read, yet the clipboard still stands in
+- version bump: 0.18.0 to 0.18.1 (PATCH - wording)
+
+### 2026-11-29 (v0.18.0, reading selections is optional 01:55)
+
+- new setting "read the selected text in the active app" in the general tab, directly above "copy the selection when an app hides it"; off by default
+- with reading off, the shortcut reads no selection through accessibility and presses no command c; only the clipboard fallback, if on, supplies text, otherwise the empty manual entry opens
+- the copy checkbox is disabled while reading is off, since copying is a way of reading the selection
+- existing installs read the new preference as off, so reading must be turned on again after updating
+- version bump: 0.17.1 to 0.18.0 (MINOR - new setting)
+
+### 2026-11-29 (v0.17.1, no hint when nothing could be copied 01:40)
+
+- removed the hint "interdict could neither read nor copy the selection in this app"; with the copy fallback on it appeared whenever the active app simply had nothing selected, which unsettled users
+- a failed copy now opens the empty manual entry, like a missing selection; the hints for missing accessibility access and apps that hide their selection stay, since they offer an action
+- version bump: 0.17.0 to 0.17.1 (PATCH - wording removed)
+
+### 2026-11-29 (v0.17.0, sixteen languages 01:30)
+
+- added spanish, french, italian, portuguese, dutch, polish, swedish, russian, ukrainian, turkish, chinese (simplified and traditional), japanese, and korean to german and english; menus list them by english name
+- each language's raw value is its bcp 47 code (zh-hans, zh-hant, ...), sent to the model and set as the text's language attribute; stored german and english choices keep working
+- SourceLanguage is now automatic or specific(Language), so the source list follows the language list
+- TextKind counts words with the system's word segmentation and the input field shortens text after whole words found the same way, so chinese and japanese, written without spaces, are classified and shortened correctly; text without words is cut between characters
+- right-to-left languages such as arabic and hebrew are left out until the results layout is checked for them
+- version bump: 0.16.3 to 0.17.0 (MINOR - new languages)
+
+### 2026-11-29 (v0.16.3, any language and swap 01:10)
+
+- the automatic source language is named "any language", in the title bar selector and in settings
+- the arrow between the languages is a button that swaps source and translation language; with any language as the source it is disabled and set in the label color, otherwise in the link color
+- the selector stays visible with the results; a language change while results show looks the visible text up again, so the results follow the new languages. during manual entry a change looks nothing up
+- version bump: 0.16.2 to 0.16.3 (PATCH - adjustment of the new control)
+
+### 2026-11-29 (v0.16.2, language selector in the title bar 00:55)
+
+- the language selector moved from the results area into the title bar, left of the settings gear, and is always visible
+- the disclosure triangle is gone: in the title bar the selector is compact enough to stay open
+- each language is a borderless pull-down button whose title item carries the label style in capitals; the menu items keep the menu font and check the current language
+- LanguageSelector owns the two pull-downs; the title bar accessory resizes with the language names and refreshes from preferences whenever the window opens
+- the results area shows only the hint again; a missing selection shows no text
+- version bump: 0.16.1 to 0.16.2 (PATCH - adjustment of the new control)
+
+### 2026-11-29 (v0.16.1, selector behind a disclosure triangle 00:35)
+
+- removed the hint "no text was selected. type or paste a word or phrase and press return."; a missing selection now shows only the empty input and the selector
+- the language selector starts hidden behind a disclosure triangle ("languages" with a right-pointing triangle); a click shows it with a down-pointing triangle, which hides it again
+- the open or closed state lasts for the session and is not saved
+- version bump: 0.16.0 to 0.16.1 (PATCH - adjustment of the new control)
+
+### 2026-11-29 (v0.16.0, language selector on manual entry 00:20)
+
+- the manual entry screen (launch, new lookup, missing selection, empty input) starts with a selector such as "german -> english" above the hint, in the block label style and capitals
+- each language name is a link in the copy link style that opens a menu of source or translation languages at the pointer, with the current one checked; a choice saves the preference at once and redraws the selector
+- results replace the selector; a choice made later still saves but leaves the results
+- the menu opens through LookupWindowController.presentMenu, which tests replace; one test opens a real menu and closes it with a delayed cancelTracking
+- version bump: 0.15.2 to 0.16.0 (MINOR - new control)
+
+### 2026-11-29 (v0.15.2, settings button in the title bar 00:10)
+
+- the lookup window's settings button moved from a bar below the results into the transparent title bar, at the trailing end across from the window buttons, as a titlebar accessory
+- the bottom bar is gone, so the results reach the bottom of the window
+- version bump: 0.15.1 to 0.15.2 (PATCH - layout adjustment)
+
+### 2026-11-28 (v0.15.1, reliability set like labels 23:59)
+
+- the reliability line uses the block label style, the same as the copy links: 10 point semibold, secondary color, tracked, all capitals
+- version bump: 0.15.0 to 0.15.1 (PATCH - typographic adjustment)
+
+### 2026-11-28 (v0.15.0, reliability score 23:55)
+
+- the answer schema replaces the boolean "uncertain" with an integer "reliability" from 0 to 100, required in every answer
+- the prompt defines bands for the score and asks the model not to inflate it; no_match answers report 0
+- the parser clamps the score to 0...100; the results end with "reliability 85%, as estimated by <provider>" on every answer instead of "<provider> is not sure about this answer"
+- the wording names the provider because the score is the model's self-assessment, not a calibrated probability
+- version bump: 0.14.0 to 0.15.0 (MINOR - new answer field and display)
+
+### 2026-11-28 (v0.14.0, provider then model 23:40)
+
+- the term and passage models are chosen in two steps: a provider menu, then a menu of that provider's models; providers without a saved key are disabled
+- model lists show only models that suit interdict's calls: claude by its capabilities (structured outputs and low effort), openai by family with exclusions and without duplicate dated snapshots, mistral as current chat models with one entry per alias group
+- with exactly one saved key, interdict selects that provider for terms and passages once the lists load, also after a key is saved or removed while the tab is hidden
+- a stored model the list no longer offers gives way to the provider's preferred model: its default when listed, else the first listed model
+- launching the app still makes no provider request; the lists load when the lookup tab opens or a key changes
+- version bump: 0.13.1 to 0.14.0 (MINOR - new settings behavior)
+
+### 2026-11-28 (v0.13.1, chunked mistral answers 23:15)
+
+- mistral large 4 failed on a passage with "mistral sent an answer that interdict could not use": the log showed no finish reason, so decoding failed before it
+- mistral's message content is a string or an array of chunks, and reasoning models send a thinking chunk before the text chunk; interdict decoded only strings
+- message content now accepts both shapes and joins the text chunks, skipping thinking and other chunks
+- undecodable openai and mistral responses now log their size, never their content
+- version bump: 0.13.0 to 0.13.1 (PATCH - bug fix)
+
+### 2026-11-28 (v0.13.0, one model per lookup 23:05)
+
+- choosing different providers for translation and definition split a lookup into two requests and broke the grouping of each translation with its definition
+- settings now choose one model for terms (translation and definition) and one for passages (summary and translation); every lookup is a single request to that model
+- removed the macOS Dictionary provider, its dictionary services adapter, ProviderOutcome.entry, SectionKind, and ProviderCapabilities, at the user's request, since the dictionary cannot translate
+- preferences translationModel, definitionModel, and summaryModel became termModel and passageModel; earlier choices reset to claude haiku 5.5 once
+- rationale: the user wants grouped results back and a single provider per text kind
+- version bump: 0.12.0 to 0.13.0 (MINOR - settings and routing changed, a provider removed before 1.0)
+
+### 2026-11-28 (v0.12.0, models per task and two more providers 22:53)
+
+- added openai (responses api) and mistral (chat completions) as providers, each with its own data protection keychain item (accounts openai-api-key and mistral-api-key)
+- every model vendor shares one APIProvider behind a ModelAPI protocol, so prompt, lookup message, answer schema, and answer parsing are shared; ClaudeProvider is gone
+- settings choose a ModelChoice (provider plus model id) for translations, definitions, and summaries. menus list each provider's models from its /v1/models endpoint, grouped by provider, and the dictionary stays a definitions option
+- openai and mistral have no initial model; a lookup without one shows modelNotSelected with a link to settings. claude haiku 5.5 stays the default for every task
+- settings are reorganized into general, lookup, and api keys tabs on a 640-point landscape grid with grouped rows; the claude tab is replaced by one api key row per provider
+- the old translationProvider and definitionProvider preferences are no longer read, so a stored dictionary choice resets to claude once
+- rationale: the user asked for tidier, landscape settings, openai and mistral keys, and a model choice per task
+- version bump: 0.11.5 to 0.12.0 (MINOR - new providers and settings)
+
+### 2026-11-28 (v0.11.5, profile secret renamed 22:20)
+
+- renamed the profile secret from APPLE_PROVISIONING_PROFILE_BASE64 to MACOS_PROVISIONING_PROFILE_BASE64 in both workflows and the docs, matching the user's gh-profile-secret.sh
+- secrets are set with the user's scripts in ~/_repos/Scripts/Darwin: gh-notary-secrets.sh for certificate and notarization, gh-profile-secret.sh for the profile
+- the user asked to turn ci back on; main still receives no pushes until a release is wanted
+- version bump: none, workflow and documentation changes only
+
+### 2026-11-28 (v0.11.5, tighter term groups 22:07)
+
+- the gap between a term translation and its definition shrank from 10 to 4 points, and the gap between senses from 24 to 16 points
+- the gap between senses stays four times the gap inside a sense, so each group remains distinct
+- version bump: 0.11.4 to 0.11.5 (PATCH - typographic adjustment)
+
+### 2026-11-28 (v0.11.4, grouped terms again 21:57)
+
+- terms return to the grouped layout at the user's request: one translation and definition label with copy, numbered senses, each translation with its sense label and its definition right below
+- passages keep the labelled blocks, summary then translation
+- with separate providers, terms show translation and definition sections with numbered senses again
+- updated the spec and agents.md
+- version bump: 0.11.3 to 0.11.4 (PATCH - layout adjustment)
+
+### 2026-11-28 (v0.11.3, github remote, ci postponed 21:54)
+
+- the repository is on github as heikopanjas/interdict, public, with develop as the default branch; develop and main are both at aaea5b7
+- the first build and release runs failed at importing the developer id certificate, because no secrets are set yet
+- the user postponed ci and releases; until then no secrets are added, failed runs are not re-run, and main receives no further pushes
+- version bump: none, no code changes
+
 ### 2026-11-28 (v0.11.3, manual check passages and terms 21:48)
 
 - manual check passed: the geforce passage and several simple terms each looked up three times with correct summaries, translations, and definitions

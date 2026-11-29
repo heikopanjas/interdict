@@ -9,17 +9,28 @@ struct LookupRequestTests {
         preferences.sourceLanguage = .english
         preferences.translationLanguage = .german
         preferences.explanationLanguage = .english
-        preferences.definitionProvider = .macOSDictionary
+        preferences.termModel = ModelChoice(provider: .openAI, model: "gpt-test")
+        preferences.passageModel = ModelChoice(provider: .mistral, model: "mistral-test")
         let input = try #require(LookupInput(text: "yield"))
 
         let request = LookupRequest.snapshot(of: input, preferences: preferences)
-        preferences.definitionProvider = .claude
+        preferences.termModel = .standard
 
         #expect(request.input == input)
         #expect(request.sourceLanguage == .english)
         #expect(request.translationLanguage == .german)
         #expect(request.explanationLanguage == .english)
-        #expect(request.translationProvider == .claude)
-        #expect(request.definitionProvider == .macOSDictionary)
+        #expect(request.model == ModelChoice(provider: .openAI, model: "gpt-test"))
+    }
+
+    @Test func passagesUseThePassageModel() throws {
+        let preferences = Preferences(store: KeyValueStoreDouble())
+        preferences.termModel = ModelChoice(provider: .openAI, model: "gpt-test")
+        preferences.passageModel = ModelChoice(provider: .mistral, model: "mistral-test")
+        let input = try #require(LookupInput(text: "One line.\nAnother line."))
+
+        let request = LookupRequest.snapshot(of: input, preferences: preferences)
+
+        #expect(request.model == ModelChoice(provider: .mistral, model: "mistral-test"))
     }
 }

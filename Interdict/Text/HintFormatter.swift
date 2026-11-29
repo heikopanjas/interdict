@@ -5,10 +5,15 @@ import AppKit
 internal struct HintFormatter {
     internal let typography: Typography
 
+    /// The hint for a situation. A missing selection needs none, because the empty window already asks for input.
     internal func format(_ hint: LookupHint) -> NSAttributedString {
         let text = NSMutableAttributedString()
-        var runs = [TextRun(text: Self.message(for: hint), attributes: self.typography.attributes(for: .status))]
-        if let action = Self.action(for: hint) {
+        let action = Self.action(for: hint)
+        guard let message = Self.message(for: hint) else {
+            return text
+        }
+        var runs = [TextRun(text: message, attributes: self.typography.attributes(for: .status))]
+        if let action = action {
             runs.append(TextRun(text: " ", attributes: self.typography.attributes(for: .status)))
             runs.append(self.actionRun(action))
         }
@@ -39,12 +44,14 @@ internal struct HintFormatter {
         }
     }
 
-    private static func message(for hint: LookupHint) -> String {
+    /// The hint text. Nothing selected is a normal situation, whether Interdict found no selection or could not copy one, so it
+    /// gets no text: the empty window already asks for input.
+    private static func message(for hint: LookupHint) -> String? {
         switch hint {
             case .manualEntry:
                 return String(localized: "Type or paste a word or phrase and press Return.")
             case .noSelection:
-                return String(localized: "No text was selected. Type or paste a word or phrase and press Return.")
+                return nil
             case .permissionDenied:
                 return String(
                     localized: "Interdict needs Accessibility access to read selected text. Until then, type or paste it and press Return.")
@@ -54,7 +61,7 @@ internal struct HintFormatter {
                         "This app does not share its selection with Interdict. Type or paste it and press Return, or let Interdict copy selections."
                 )
             case .copyFailed:
-                return String(localized: "Interdict could neither read nor copy the selection in this app. Type or paste it and press Return.")
+                return nil
             case .emptyInput:
                 return String(localized: "Type a word or phrase first.")
         }

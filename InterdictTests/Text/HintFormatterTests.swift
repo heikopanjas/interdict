@@ -7,7 +7,12 @@ import Testing
 struct HintFormatterTests {
     let formatter = HintFormatter(typography: Typography())
 
-    @Test(arguments: [LookupHint.manualEntry, .noSelection, .copyFailed, .emptyInput])
+    @Test(arguments: [LookupHint.noSelection, .copyFailed])
+    func missingSelectionNeedsNoHint(hint: LookupHint) {
+        #expect(self.formatter.format(hint).length == 0)
+    }
+
+    @Test(arguments: [LookupHint.manualEntry, .emptyInput])
     func hintIsAStatusParagraphWithoutActions(hint: LookupHint) {
         let text = self.formatter.format(hint)
         #expect(text.string.hasSuffix("\n") == true)
@@ -29,7 +34,7 @@ struct HintFormatterTests {
     }
 
     @Test func hintsAreDistinct() {
-        let hints: [LookupHint] = [.manualEntry, .noSelection, .permissionDenied, .unreadableSelection, .copyFailed, .emptyInput]
+        let hints: [LookupHint] = [.manualEntry, .noSelection, .permissionDenied, .unreadableSelection, .emptyInput]
         #expect(Set(hints.map { self.formatter.format($0).string }).count == hints.count)
     }
 }

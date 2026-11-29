@@ -24,10 +24,11 @@ final class TestEnvironment {
     let keychainFake = SecItemFake()
     var providers: [any LookupProvider] = [
         StubProvider(
-            id: .claude, capabilities: .everything,
-            result: .success(.senses([Sense(label: "finance", translation: "Rendite", explanation: "Ertrag")], uncertain: false))),
-        StubProvider(id: .macOSDictionary, capabilities: .definitionsOnly, result: .success(.entry("yield: produce")))
+            id: .claude,
+            result: .success(.senses([Sense(label: "finance", translation: "Rendite", explanation: "Ertrag")], reliability: 90)))
     ]
+
+    var modelListings: [any ModelListing] = []
 
     lazy var preferences = Preferences(store: self.store)
 
@@ -38,9 +39,8 @@ final class TestEnvironment {
             pasteboard: self.pasteboard,
             notifications: self.notifications, appleEvents: self.appleEvents, shortcuts: self.shortcuts.registry, screens: self.screens,
             selection: self.selection, copier: self.copier, clipboard: self.clipboard.pasteboard, accessibility: self.accessibility.api,
-            keychain: self.keychain,
-            registry: ProviderRegistry(providers: self.providers),
-            typography: Typography())
+            apiKeys: [.claude: self.keychain], modelListings: self.modelListings,
+            registry: ProviderRegistry(providers: self.providers))
     }
 
     var keychain: KeychainStore {
@@ -67,7 +67,7 @@ final class TestEnvironment {
 
     func makeLookupWindow() -> LookupWindowController {
         return LookupWindowController(
-            registry: ProviderRegistry(providers: self.providers), preferences: self.preferences, typography: Typography(), screens: self.screens,
+            registry: ProviderRegistry(providers: self.providers), preferences: self.preferences, screens: self.screens,
             application: self.application, pasteboard: self.pasteboard)
     }
 }

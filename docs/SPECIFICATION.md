@@ -2,7 +2,7 @@
 
 ## Product goal
 
-Interdict is a native macOS app that translates and explains selected text when the user presses a global keyboard shortcut. It is designed for individual words, technical terms, idioms, and short phrases, and it also translates passages. Text with a line break or more than eight words counts as a passage: it gets a translation and a two-to-three-sentence summary. Shorter text counts as a term: it gets a translation and a definition, with up to three senses. Claude lookups accept up to 12,000 characters. Longer text is not sent, and the window says so, as it does when Claude's answer reaches the output limit. A compact lookup window shows the results. The user chooses the translation and definition providers independently.
+Interdict is a native macOS app that translates and explains selected text when the user presses a global keyboard shortcut. It is designed for individual words, technical terms, idioms, and short phrases, and it also translates passages. Text with a line break or more than eight words counts as a passage: it gets a translation and a two-to-three-sentence summary. Shorter text counts as a term: it gets a translation and a definition, with up to three senses. Model lookups accept up to 12,000 characters. Longer text is not sent, and the window says so, as it does when the model's answer reaches the output limit. A compact lookup window shows the results. Claude, OpenAI, and Mistral answer through their APIs with the user's own keys. The user chooses one model for terms and one for passages. Each lookup is a single request to that model, so every translation stays grouped with its own definition or summary.
 
 ## Requirements and starting assumptions
 
@@ -12,34 +12,35 @@ Interdict is a native macOS app that translates and explains selected text when 
 | Required | Standard **Dock app**, with the Dock icon visible by default and a setting to hide it. Use standard AppKit menus when the app has a Dock icon. Interdict has no menu bar status item. |
 | Required | Let the user choose whether Interdict launches at login. Default to off. |
 | Required | Let the user choose a global lookup shortcut in Settings. Use Sindre Sorhus's **KeyboardShortcuts** package and its native AppKit recorder. |
-| Required | Independently selectable translation and definition providers. Use one request when both selections refer to the same provider and it supports a combined lookup. |
+| Required | One selectable model for terms (translation and definition) and one for passages (summary and translation). Every lookup is one request to the chosen model. |
 | Starting assumption | Swift 6, macOS 15 or later, and an AppKit lookup panel centered on the screen at half of its width and height. The first release is intended for personal use. |
-| Starting assumption | German and English are the initial language options. The source language defaults to automatic. German is the initial choice for translation and explanation. |
-| Starting assumption | Claude Haiku 5.5 provides both capabilities. The local macOS dictionary is a second definition provider. |
+| Starting assumption | The languages are Chinese (Simplified), Chinese (Traditional), Dutch, English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Swedish, Turkish, and Ukrainian, identified by BCP 47 codes. The source language defaults to automatic. German is the initial choice for translation and explanation. |
+| Starting assumption | Claude Haiku 5.5 is the initial model for terms and passages. OpenAI and Mistral models are available once their keys are saved. |
 
 ## Lookup workflow
 
 1. The user selects a term in the active app and presses the global shortcut.
 2. Interdict captures the selection before activating its own window. It displays the captured text and starts the lookup.
-3. The window shows the looked-up text once, in the input field. The field shows two whole lines. While it is not being edited, longer text shows as the whole words that fit, followed by an ellipsis, and a click into the field brings back the full text, which every lookup uses. The window shows and each result as labelled blocks without the provider's name. A term shows a TRANSLATION block, then a DEFINITION block. A passage shows a SUMMARY block, then a TRANSLATION block. With several senses, both blocks number them alike, so each translation pairs with its definition. Each block label has its own COPY link. Results are selectable and copyable. Escape closes the lookup window.
+3. The window shows the looked-up text once, in the input field. The field shows two whole lines. While it is not being edited, longer text shows as the whole words that fit, followed by an ellipsis, and a click into the field brings back the full text, which every lookup uses. The window shows and each result as labelled blocks without the provider's name. A term shows one TRANSLATION AND DEFINITION label with numbered senses, each translation directly above its definition. A passage shows a SUMMARY block, then a TRANSLATION block. Each label has its own COPY link. Results are selectable and copyable. Escape closes the lookup window.
 4. If Interdict cannot read a selection, it opens the window with a focused input field and a brief explanation. The user can type or paste text and press Return. Empty input leaves the app waiting for text.
 5. The lookup window has no context sentence field. The lookup layers still accept an optional context, so automatic context capture can use it later. Any context goes only to the selected providers that support it.
 
-Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveals the lookup window for manual entry. The app's standard menu offers **New Lookup**, **Settings…**, and **Quit Interdict**. The lookup window also offers **Settings…**, so the user can reach Settings when the Dock icon is hidden. Keep Interdict running and the global shortcut active when its windows are closed. Provide a way to quit from Settings when the regular app menu is unavailable.
+Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveals the lookup window for manual entry. The title bar of the lookup window shows a language selector to the left of the Settings gear, such as "GERMAN → ENGLISH", set like the block labels and Copy links in capitals. Each language is a borderless pull-down menu of source or translation languages with the current one checked; a choice is saved at once, like the same settings in the Lookup tab, and the selector shows changes made in Settings when the window opens. The arrow swaps the two languages while the source is a specific language; with Any Language it is dimmed. The selector never changes the explanation language: definitions and summaries are always in the language set in Settings. The selector stays visible with the results, and a change while results show looks the visible text up again in the new languages. When no text was selected, or Interdict could not copy a selection with the Copy Selection Fallback, the window shows no hint text, only the empty input, because nothing selected is a normal situation. Each language name is a link that opens a menu of source or translation languages at the pointer; a choice is saved at once, like the same settings in the Lookup tab. The app's standard menu offers **New Lookup**, **Settings…**, and **Quit Interdict**. The lookup window also offers **Settings…**, so the user can reach Settings when the Dock icon is hidden. Keep Interdict running and the global shortcut active when its windows are closed. Provide a way to quit from Settings when the regular app menu is unavailable.
 
 ### Settings
 
 | Setting | Behavior |
 | --- | --- |
 | **Lookup Shortcut** | Record a user-chosen global shortcut with `KeyboardShortcuts.RecorderCocoa`. A change applies immediately and persists across launches. The suggested initial shortcut is `⌃⌥⌘D`. If the chosen shortcut conflicts, keep the recorder usable and provide a clear way to choose another combination. |
+| **Typography** | A Typography tab with every text setting TextKit 2 offers, saved across launches: reading font (New York, Georgia, Iowan Old Style, Charter, Palatino, Baskerville, Hoefler Text, SF Pro), translation weight, text size (scales all lookup window text), figures (lining or old-style, where the font has both), line spacing of definitions and summaries, paragraph spacing, character spacing of reading text, alignment (left or justified), hyphenation, and ligatures. A live preview shows a sample lookup in the chosen settings; Restore Defaults returns to the designed look. A change restyles the open lookup window at once. |
 | **Show Dock Icon** | On by default. Apply changes immediately and restore the chosen setting at launch. |
 | **Launch at Login** | Off by default. Reflect the actual login-item status reported by macOS. |
-| **Translation Provider** | Independent selector. Claude is the initial translation provider. |
-| **Definition Provider** | Independent selector. Choose Claude or **macOS Dictionary (Local)**. |
-| **Languages** | Choose Auto, German, or English for the source. Choose the translation target and explanation language independently. |
-| **Claude API Key** | Enter, replace, or remove the key. Both Claude capabilities share this configuration. |
+| **Terms, Passages** | Each is chosen in two steps in the Lookup tab: a provider, then one of its models. Providers without a saved key are disabled. The model menu lists only models that suit Interdict's API calls (see the adapters). Choosing a provider selects its preferred model: its default when listed, otherwise the first listed model. With exactly one saved key, Interdict selects that key's provider for both. The term model translates and defines terms; the passage model summarizes and translates passages. Claude Haiku 5.5 is the initial choice for both. |
+| **Languages** | Choose Any Language (automatic detection) or one of the languages for the source. Choose the translation target and explanation language independently. |
+| **API Keys** | One row per provider (Claude, OpenAI, Mistral) in the API Keys tab: enter, replace, or remove the key. The row shows only the last four characters of a stored key. A saved or removed key reloads the model menus. |
 | **Accessibility** | Display permission status and offer an action to open the macOS permission flow. |
-| **Clipboard Fallback** | On by default. When Interdict cannot determine a selection, it looks up the plain text on the clipboard. |
+| **Read Selected Text** | Off by default. When on, the shortcut reads the selected text of the active app through Accessibility. When off, Interdict reads neither the selection nor presses ⌘C; only the Clipboard Fallback, if on, supplies text. The checkbox sits directly above Copy Selection Fallback, which applies only while reading is on. |
+| **Clipboard Fallback** | Off by default. Shown as "Look up the clipboard text when no selected text is available". When no selected text is available, because Read Selected Text is off or no selection was found, Interdict looks up the plain text on the clipboard. |
 | **Copy Selection Fallback** | Off by default. When on, apps that do not share their selection through Accessibility get a ⌘C copy, and the previous clipboard contents are restored. |
 
 ### Dock visibility and login behavior
@@ -56,22 +57,21 @@ Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveal
 - The global shortcut reads only the explicit selection. Version 1 sends no sentence context. An explicit **Copy** action writes the selected result.
 - When the selected text is missing, Interdict also reads the selected range and the text in it. Some apps expose only that. An empty range means nothing is selected. A missing range means the app does not share its selection, and the hint says so.
 - By default, lookup leaves the clipboard untouched. The **Copy Selection Fallback** setting, off by default, lets Interdict copy the selection with ⌘C in apps that do not share it, such as some terminals. Interdict waits until the shortcut's modifier keys are released, reads the copied text, and restores the previous clipboard contents right away. When the app copies nothing, the clipboard stays untouched.
-- When Interdict cannot determine a selection, it looks up the plain text already on the clipboard instead. The **Clipboard Fallback** setting, on by default, controls this. It reads the clipboard without changing it, and it does not apply when Accessibility access is missing, so the hint asking for that access stays visible.
+- When no selected text is available, because Read Selected Text is off or no selection was found, Interdict looks up the plain text already on the clipboard instead. The **Clipboard Fallback** setting, off by default, controls this. It reads the clipboard without changing it, and it does not apply when Accessibility access is missing, so the hint asking for that access stays visible.
 - Send both capabilities the same original text and, where supported, the same supplied context. Strip surrounding whitespace as needed and preserve casing, punctuation, and internal whitespace.
 
 ## Provider routing and results
 
-At the start of a lookup, snapshot the selected providers and the input. The coordination layer receives the original text, optional source language, optional context sentence, translation target, and requested explanation language. Each provider declares whether it can translate, define, or return both in one call.
+At the start of a lookup, snapshot the input and the model for its text kind: the term model for a term, the passage model for a passage. The coordination layer receives the original text, optional source language, optional context sentence, translation target, and requested explanation language, and sends them in one request that asks for the translation and the definition or summary together.
 
-| Selection or outcome | Required behavior |
+| Outcome | Required behavior |
 | --- | --- |
-| Both tasks use the same provider with combined lookup support | Use a single request. Show translation and explanation as a pair when the provider explicitly associates them with the same sense. |
-| Different providers, or no combined capability | Run both tasks independently and in parallel. Show each result as it becomes available. Each task retains its own loading, success, no-match, or error state. |
-| A provider returns no match | Show that result in the relevant section, together with the selected source. |
+| The model answers | Show each translation grouped with its own definition (terms) or the summary and translation blocks (passages). |
+| The model finds no match or fails | Show the no-match or error state in the lookup's single section. |
 
-The definition always concerns the **original term**, even when the explanation is in another language. Display results from independent requests in their own sections. Claude's output is labeled as a definition for terms and a summary for passages. Dictionary output is always a definition. The local dictionary displays the returned entry as plain text.
+The definition always concerns the **original term**, even when the explanation is in another language. The model's output is labeled as a definition for terms and a summary for passages.
 
-With context, Claude should choose the sense that fits the sentence and explain it briefly. Without context, Claude can provide up to three common senses for an ambiguous term, with a translation and explanation for each sense when both tasks are requested. Allow it to signal uncertainty or no match.
+With context, the model should choose the sense that fits the sentence and explain it briefly. Without context, the model can provide up to three common senses for an ambiguous term, with a translation and explanation for each sense when both tasks are requested. It can answer no match. Every answer carries a `reliability` score from 0 to 100, the model's own estimate of how likely the answer is correct, guided by bands in the prompt (90 to 100 established meaning, 70 to 89 clear meaning with alternative translations or a rare term, 40 to 69 ambiguous or specialized text, below 40 a guess). The results end with "RELIABILITY 85%, AS ESTIMATED BY CLAUDE", set in capitals like the block labels and Copy links, always naming the model provider, because the score is a self-assessment, not a verified measure.
 
 ### Claude adapter
 
@@ -81,15 +81,16 @@ With context, Claude should choose the sense that fits the sentence and explain 
 - Use the user's existing Claude Console API key. To draw on the user's Ultra credits, the key belongs to the Console organization already linked to the subscription.
 - Show actionable errors for a missing or rejected key, a usage limit, a transient network failure, or an unusable response. Key errors link to Settings. **Try Again** reruns the visible input.
 
-### Local dictionary adapter
+### OpenAI and Mistral adapters
 
-- Use `DCSCopyTextDefinition` with the full lookup term and `nil` for the dictionary argument. Show the first matching plain-text entry returned by the active system dictionaries.
-- Explain in Settings that this provider uses the active dictionary's language and looks up the term without sentence context. Surface a missing entry as **No Match**.
+- OpenAI uses the Responses API, `POST https://api.openai.com/v1/responses`, with structured output through `text.format`. Mistral uses `POST https://api.mistral.ai/v1/chat/completions` with `response_format`. Both send the key as a bearer token and share Claude's prompt, lookup message, and answer schema.
+- The model menus come from `GET /v1/models` and show only suitable models. Claude: models whose `capabilities` report structured outputs and low effort. OpenAI: GPT-4o, GPT-4.1, GPT-5 and later, and the o-series, without o1-mini, o1-preview, the first GPT-4o snapshot, and audio, realtime, image, search, deep-research, computer-use, and pro variants; a dated snapshot is hidden when its alias is listed; newest first. Mistral: current chat models, without OCR, moderation, and classification models, one entry per alias group with the `-latest` alias preferred, by name.
+- Neither provider has an initial model. A lookup with no chosen model asks the user to choose one in Settings.
 
 ### Concurrency and storage
 
 - A new lookup supersedes the previous one. Cancel pending work when it is superseded or the lookup window closes. Before updating the UI, check that the result belongs to the active lookup. An error in one task leaves the other task free to finish.
-- Store application preferences in `UserDefaults`. Use the package's shortcut persistence and macOS as the source of truth for login registration. Store the API key in the macOS Keychain.
+- Store application preferences in `UserDefaults`. Use the package's shortcut persistence and macOS as the source of truth for login registration. Store each provider's API key as its own item in the macOS Keychain.
 - Keep inputs and results in memory for the current session. Keep keys, selected text, context, and raw provider responses out of logs, project files, and test fixtures. Each lookup stays with the providers chosen for it.
 
 ## Project setup
@@ -110,7 +111,7 @@ xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform
 
 1. **Project and shell** — Generate the Xcode project. Implement the Dock app, lookup window, Settings, configurable global shortcut, Dock visibility, and login switch. Verify window access in both Dock modes with a test provider.
 2. **Selection and Claude** — Capture the selection before activation. Add Keychain storage, single and combined Claude lookups, structured output, and result states.
-3. **Second definition provider** — Add macOS Dictionary, then verify independent provider selection and partial failure behavior.
+3. **Second definition provider** — Added macOS Dictionary, removed again in 0.13.0 when each lookup moved to one model so translations stay grouped with their definitions.
 
 | Case | Expected result |
 | --- | --- |
@@ -123,10 +124,10 @@ xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform
 | Copy Selection Fallback on, text selected in a terminal that hides its selection | The selected text appears in the lookup window, and the clipboard holds its previous contents again. |
 | No selection, denied accessibility permission, or incompatible source app | Manual input opens with a relevant hint. No provider request starts until the user supplies text and submits it. |
 | Claude selected for both tasks | One HTTP request per lookup. `yield` shows up to three senses, each with its translation and explanation. |
-| Claude for translation, macOS Dictionary for definition | One Claude request for translation only. The dictionary receives the original term. The sections are titled Translation and Definition. |
-| Provider fails or finds no match | The other provider can complete and display its result. The selected providers remain in effect. |
+| OpenAI or Mistral model chosen for terms | One request to that model per term lookup. Each translation is grouped with its own definition. |
+| Provider fails or finds no match | The section shows the error or no-match state. The chosen models remain in effect. |
 | Two rapid lookups | A late result from the first lookup cannot overwrite the second. |
-| Change preferences and relaunch | Provider and language settings persist. The API key can be retrieved from the Keychain, replaced, and removed. |
+| Change preferences and relaunch | Model and language settings persist. Each API key can be retrieved from the Keychain, replaced, and removed. |
 | Generate, build, and test | All three commands succeed on macOS. Automated tests for routing, partial failures, and late results use test providers and require no API key. Verify one live Claude call manually. |
 
 ## Future additions
@@ -141,8 +142,9 @@ DeepL as an additional translation provider, a structured local Wiktionary dicti
 - [Service Management and login items](https://developer.apple.com/documentation/servicemanagement/smappservice)
 - [Accessibility attributes](https://developer.apple.com/documentation/applicationservices/carbon_accessibility/attributes)
 - [Accessibility permission](https://developer.apple.com/documentation/applicationservices/1459186-axisprocesstrustedwithoptions)
-- [Apple Dictionary Services](https://developer.apple.com/documentation/coreservices/1446842-dcscopytextdefinition)
 - [Claude Messages API](https://platform.claude.com/docs/en/api/messages)
 - [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
 - [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview)
 - [Claude API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)
+- [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses)
+- [Mistral chat completions](https://docs.mistral.ai/api/)

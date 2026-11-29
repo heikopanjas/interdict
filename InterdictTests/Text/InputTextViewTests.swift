@@ -128,6 +128,24 @@ struct InputTextViewTests {
         #expect(view.string == "yield")
     }
 
+    @Test func newTypographyShortensTheTextAgain() {
+        let (view, _) = self.viewInWindow(width: 420)
+        view.setText(TextTruncationTests.passage)
+        view.showShortenedText()
+        let medium = view.string
+        var settings = TypographySettings()
+        settings.textSize = .extraLarge
+        view.apply(Typography(settings: settings), role: .input)
+        #expect(view.string.hasSuffix("…") == true)
+        #expect(view.string.count < medium.count)
+        #expect(view.text == TextTruncationTests.passage)
+        let limit = 2 * TextTruncation.lineHeight(of: view.displayFont) + 1
+        let bounds = NSAttributedString(string: view.string, attributes: [.font: view.displayFont]).boundingRect(
+            with: NSSize(width: 420 - (view.textContainerInset.width + 5) * 2, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading])
+        #expect(ceil(bounds.height) <= limit)
+    }
+
     @Test func heightShowsExactlyTheVisibleLines() {
         let view = self.makeView()
         let lineHeight = TextTruncation.lineHeight(of: view.displayFont)

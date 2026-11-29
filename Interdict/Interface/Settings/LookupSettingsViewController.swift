@@ -1,22 +1,22 @@
 import AppKit
 
-/// The Lookup tab: providers and languages. Every change is saved right away.
+/// The Lookup tab: the model for terms, the model for passages, and the languages. Every change is saved right away.
 @MainActor
 internal final class LookupSettingsViewController: NSViewController, SettingsPane {
-    internal let translationProviderPopUp = NSPopUpButton()
-    internal let definitionProviderPopUp = NSPopUpButton()
-    internal let dictionaryNote = NSTextField(
-        wrappingLabelWithString: String(
-            localized:
-                "macOS Dictionary uses the active system dictionaries in their own language and looks up the term without the context sentence."))
+    internal let termPicker: ModelPicker
+    internal let passagePicker: ModelPicker
     internal let sourceLanguagePopUp = NSPopUpButton()
     internal let translationLanguagePopUp = NSPopUpButton()
     internal let explanationLanguagePopUp = NSPopUpButton()
 
     private let preferences: Preferences
+    private let catalog: ModelCatalog
 
-    internal init(preferences: Preferences) {
+    internal init(preferences: Preferences, catalog: ModelCatalog) {
         self.preferences = preferences
+        self.catalog = catalog
+        self.termPicker = ModelPicker(catalog: catalog, read: { preferences.termModel }, write: { preferences.termModel = $0 })
+        self.passagePicker = ModelPicker(catalog: catalog, read: { preferences.passageModel }, write: { preferences.passageModel = $0 })
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -33,14 +33,10 @@ internal final class LookupSettingsViewController: NSViewController, SettingsPan
     }
 
     override internal func loadView() {
-        Self.fill(self.translationProviderPopUp, with: ProviderID.translationProviders.map(\.settingsName))
-        Self.fill(self.definitionProviderPopUp, with: ProviderID.definitionProviders.map(\.settingsName))
         Self.fill(self.sourceLanguagePopUp, with: SourceLanguage.allCases.map(\.displayName))
         Self.fill(self.translationLanguagePopUp, with: Language.allCases.map(\.displayName))
         Self.fill(self.explanationLanguagePopUp, with: Language.allCases.map(\.displayName))
         let actions: [(NSPopUpButton, Selector)] = [
-            (self.translationProviderPopUp, #selector(self.translationProviderChanged(_:))),
-            (self.definitionProviderPopUp, #selector(self.definitionProviderChanged(_:))),
             (self.sourceLanguagePopUp, #selector(self.sourceLanguageChanged(_:))),
             (self.translationLanguagePopUp, #selector(self.translationLanguageChanged(_:))),
             (self.explanationLanguagePopUp, #selector(self.explanationLanguageChanged(_:)))
@@ -48,45 +44,57 @@ internal final class LookupSettingsViewController: NSViewController, SettingsPan
         for (popUp, action) in actions {
             popUp.target = self
             popUp.action = action
+            popUp.autoenablesItems = false
+            popUp.widthAnchor.constraint(equalToConstant: ModelPicker.providerWidth + 8 + ModelPicker.modelWidth).isActive = true
         }
-        self.dictionaryNote.textColor = .secondaryLabelColor
-        self.dictionaryNote.preferredMaxLayoutWidth = 320
-
-        let grid = NSGridView(views: [
-            [NSTextField(labelWithString: String(localized: "Translation Provider:")), self.translationProviderPopUp],
-            [NSTextField(labelWithString: String(localized: "Definition Provider:")), self.definitionProviderPopUp],
-            [NSGridCell.emptyContentView, self.dictionaryNote],
-            [NSTextField(labelWithString: String(localized: "Source Language:")), self.sourceLanguagePopUp],
-            [NSTextField(labelWithString: String(localized: "Translate Into:")), self.translationLanguagePopUp],
-            [NSTextField(labelWithString: String(localized: "Explain In:")), self.explanationLanguagePopUp]
+        let grid = SettingsLayout.grid([
+            [SettingsLayout.label(String(localized: "Terms:")), self.termPicker.controls],
+            [NSGridCell.emptyContentView, SettingsLayout.note(String(localized: "Translates a word or phrase and defines each sense."))],
+            [SettingsLayout.label(String(localized: "Passages:")), self.passagePicker.controls],
+            [NSGridCell.emptyContentView, SettingsLayout.note(String(localized: "Summarizes longer text and translates it."))],
+            [
+                NSGridCell.emptyContentView,
+                SettingsLayout.note(
+                    String(localized: "A provider needs a saved API key."))
+            ],
+            [SettingsLayout.label(String(localized: "Source Language:")), self.sourceLanguagePopUp],
+            [SettingsLayout.label(String(localized: "Translate Into:")), self.translationLanguagePopUp],
+            [SettingsLayout.label(String(localized: "Explain In:")), self.explanationLanguagePopUp]
         ])
-        grid.column(at: 0).xPlacement = .trailing
-        grid.rowSpacing = 10
+        SettingsLayout.startGroup(at: 2, in: grid)
+        SettingsLayout.startGroup(at: 5, in: grid)
         self.view = SettingsLayout.container(for: grid)
+        self.refresh()
+        self.reloadModels()
+    }
+
+    /// Loads the providers' model lists and shows them. The returned task finishes once the menus show the loaded models.
+    @discardableResult
+    internal func reloadModels() -> Task<Void, Never> {
+        let catalog = self.catalog
+        return Task { [weak self] in
+            await catalog.load()
+            self?.adoptCatalog()
+        }
+    }
+
+    /// Saves what the loaded lists imply, such as the provider of the only stored key, then shows it. This also runs while the
+    /// tab is not shown, because a saved or removed key reloads the lists.
+    internal func adoptCatalog() -> Void {
+        self.termPicker.adopt()
+        self.passagePicker.adopt()
         self.refresh()
     }
 
     internal func refresh() -> Void {
-        self.translationProviderPopUp.selectItem(at: Self.index(of: self.preferences.translationProvider, in: ProviderID.translationProviders))
-        self.definitionProviderPopUp.selectItem(at: Self.index(of: self.preferences.definitionProvider, in: ProviderID.definitionProviders))
+        if self.isViewLoaded == false {
+            return
+        }
+        self.termPicker.refresh()
+        self.passagePicker.refresh()
         self.sourceLanguagePopUp.selectItem(at: Self.index(of: self.preferences.sourceLanguage, in: SourceLanguage.allCases))
         self.translationLanguagePopUp.selectItem(at: Self.index(of: self.preferences.translationLanguage, in: Language.allCases))
         self.explanationLanguagePopUp.selectItem(at: Self.index(of: self.preferences.explanationLanguage, in: Language.allCases))
-        self.dictionaryNote.isHidden = self.preferences.definitionProvider != .macOSDictionary
-    }
-
-    @objc internal func translationProviderChanged(_ sender: NSPopUpButton) -> Void {
-        if let provider = Self.item(at: sender.indexOfSelectedItem, in: ProviderID.translationProviders) {
-            self.preferences.translationProvider = provider
-        }
-        self.refresh()
-    }
-
-    @objc internal func definitionProviderChanged(_ sender: NSPopUpButton) -> Void {
-        if let provider = Self.item(at: sender.indexOfSelectedItem, in: ProviderID.definitionProviders) {
-            self.preferences.definitionProvider = provider
-        }
-        self.refresh()
     }
 
     @objc internal func sourceLanguageChanged(_ sender: NSPopUpButton) -> Void {

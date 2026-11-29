@@ -5,11 +5,22 @@ import Foundation
 internal final class Preferences {
     internal enum Key: String, CaseIterable {
         case showsDockIcon
-        case translationProvider
-        case definitionProvider
+        case termModel
+        case passageModel
         case sourceLanguage
         case translationLanguage
         case explanationLanguage
+        case readingFont
+        case translationWeight
+        case textSize
+        case numberStyle
+        case lineSpacing
+        case paragraphSpacing
+        case characterSpacing
+        case textAlignment
+        case hyphenation
+        case ligatures
+        case readsSelectedText
         case copiesSelectionAsFallback
         case usesClipboardAsFallback
     }
@@ -29,6 +40,47 @@ internal final class Preferences {
         }
     }
 
+    /// The Typography settings. Each choice is stored on its own, so an unknown value resets only that choice.
+    internal var typographySettings: TypographySettings {
+        get {
+            let standard = TypographySettings.standard
+            var settings = TypographySettings()
+            settings.readingFont = self.value(for: .readingFont, fallback: standard.readingFont)
+            settings.translationWeight = self.value(for: .translationWeight, fallback: standard.translationWeight)
+            settings.textSize = self.value(for: .textSize, fallback: standard.textSize)
+            settings.numberStyle = self.value(for: .numberStyle, fallback: standard.numberStyle)
+            settings.lineSpacing = self.value(for: .lineSpacing, fallback: standard.lineSpacing)
+            settings.paragraphSpacing = self.value(for: .paragraphSpacing, fallback: standard.paragraphSpacing)
+            settings.characterSpacing = self.value(for: .characterSpacing, fallback: standard.characterSpacing)
+            settings.alignment = self.value(for: .textAlignment, fallback: standard.alignment)
+            settings.hyphenation = self.flag(for: .hyphenation, fallback: standard.hyphenation)
+            settings.ligatures = self.flag(for: .ligatures, fallback: standard.ligatures)
+            return settings
+        }
+        set {
+            self.store.set(newValue.readingFont.rawValue, forKey: Key.readingFont.rawValue)
+            self.store.set(newValue.translationWeight.rawValue, forKey: Key.translationWeight.rawValue)
+            self.store.set(newValue.textSize.rawValue, forKey: Key.textSize.rawValue)
+            self.store.set(newValue.numberStyle.rawValue, forKey: Key.numberStyle.rawValue)
+            self.store.set(newValue.lineSpacing.rawValue, forKey: Key.lineSpacing.rawValue)
+            self.store.set(newValue.paragraphSpacing.rawValue, forKey: Key.paragraphSpacing.rawValue)
+            self.store.set(newValue.characterSpacing.rawValue, forKey: Key.characterSpacing.rawValue)
+            self.store.set(newValue.alignment.rawValue, forKey: Key.textAlignment.rawValue)
+            self.store.set(newValue.hyphenation, forKey: Key.hyphenation.rawValue)
+            self.store.set(newValue.ligatures, forKey: Key.ligatures.rawValue)
+        }
+    }
+
+    /// Whether the shortcut reads the selected text of the active app through Accessibility. Off unless the user turns it on.
+    internal var readsSelectedText: Bool {
+        get {
+            return (self.store.object(forKey: Key.readsSelectedText.rawValue) as? Bool) ?? false
+        }
+        set {
+            self.store.set(newValue, forKey: Key.readsSelectedText.rawValue)
+        }
+    }
+
     /// Whether Interdict may press ⌘C in apps that do not share their selection. Off unless the user turns it on.
     internal var copiesSelectionAsFallback: Bool {
         get {
@@ -39,37 +91,40 @@ internal final class Preferences {
         }
     }
 
-    /// Whether Interdict looks up the clipboard text when it cannot determine a selection. On unless the user turns it off.
+    /// Whether Interdict looks up the clipboard text when no selected text is available: while reading selections is off, or when
+    /// none was found. Off unless the user turns it on.
     internal var usesClipboardAsFallback: Bool {
         get {
-            return (self.store.object(forKey: Key.usesClipboardAsFallback.rawValue) as? Bool) ?? true
+            return (self.store.object(forKey: Key.usesClipboardAsFallback.rawValue) as? Bool) ?? false
         }
         set {
             self.store.set(newValue, forKey: Key.usesClipboardAsFallback.rawValue)
         }
     }
 
-    internal var translationProvider: ProviderID {
+    /// The model that translates and defines terms, in one request.
+    internal var termModel: ModelChoice {
         get {
-            return self.value(for: .translationProvider, allowed: ProviderID.translationProviders, fallback: .claude)
+            return self.modelChoice(for: .termModel)
         }
         set {
-            self.store.set(newValue.rawValue, forKey: Key.translationProvider.rawValue)
+            self.store.set(newValue.storageValue, forKey: Key.termModel.rawValue)
         }
     }
 
-    internal var definitionProvider: ProviderID {
+    /// The model that summarizes and translates passages, in one request.
+    internal var passageModel: ModelChoice {
         get {
-            return self.value(for: .definitionProvider, allowed: ProviderID.definitionProviders, fallback: .claude)
+            return self.modelChoice(for: .passageModel)
         }
         set {
-            self.store.set(newValue.rawValue, forKey: Key.definitionProvider.rawValue)
+            self.store.set(newValue.storageValue, forKey: Key.passageModel.rawValue)
         }
     }
 
     internal var sourceLanguage: SourceLanguage {
         get {
-            return self.value(for: .sourceLanguage, allowed: SourceLanguage.allCases, fallback: .automatic)
+            return self.value(for: .sourceLanguage, fallback: .automatic)
         }
         set {
             self.store.set(newValue.rawValue, forKey: Key.sourceLanguage.rawValue)
@@ -78,7 +133,7 @@ internal final class Preferences {
 
     internal var translationLanguage: Language {
         get {
-            return self.value(for: .translationLanguage, allowed: Language.allCases, fallback: .german)
+            return self.value(for: .translationLanguage, fallback: .german)
         }
         set {
             self.store.set(newValue.rawValue, forKey: Key.translationLanguage.rawValue)
@@ -87,22 +142,35 @@ internal final class Preferences {
 
     internal var explanationLanguage: Language {
         get {
-            return self.value(for: .explanationLanguage, allowed: Language.allCases, fallback: .german)
+            return self.value(for: .explanationLanguage, fallback: .german)
         }
         set {
             self.store.set(newValue.rawValue, forKey: Key.explanationLanguage.rawValue)
         }
     }
 
-    private func value<Value: RawRepresentable & Equatable>(for key: Key, allowed: [Value], fallback: Value) -> Value
-    where Value.RawValue == String {
+    private func modelChoice(for key: Key) -> ModelChoice {
+        guard let storageValue = self.store.object(forKey: key.rawValue) as? String else {
+            return .standard
+        }
+        guard let choice = ModelChoice(storageValue: storageValue) else {
+            return .standard
+        }
+        return choice
+    }
+
+    private func flag(for key: Key, fallback: Bool) -> Bool {
+        guard let value = self.store.object(forKey: key.rawValue) as? Bool else {
+            return fallback
+        }
+        return value
+    }
+
+    private func value<Value: RawRepresentable>(for key: Key, fallback: Value) -> Value where Value.RawValue == String {
         guard let rawValue = self.store.object(forKey: key.rawValue) as? String else {
             return fallback
         }
         guard let value = Value(rawValue: rawValue) else {
-            return fallback
-        }
-        if allowed.contains(value) == false {
             return fallback
         }
         return value

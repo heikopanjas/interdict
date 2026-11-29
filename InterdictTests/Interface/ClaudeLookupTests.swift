@@ -11,7 +11,7 @@ struct ClaudeLookupTests {
 
     func useClaude(replies: [HTTPClientStub.Reply]) -> HTTPClientStub {
         let http = HTTPClientStub(replies: replies)
-        self.test.providers = [ClaudeProvider(keychain: self.test.keychain, http: http, configuration: .standard)]
+        self.test.providers = [APIProvider(api: ClaudeAPI(configuration: .standard), keychain: self.test.keychain, http: http)]
         return http
     }
 
@@ -23,8 +23,9 @@ struct ClaudeLookupTests {
         await controller.lookUp("yield")?.value
 
         #expect(http.requests.count == 1)
-        #expect(controller.resultsView.string.contains("TRANSLATION  •  COPY\n1\tRendite  finance\n2\tErnte  agriculture\n") == true)
-        #expect(controller.resultsView.string.contains("DEFINITION  •  COPY\n1\tDer Ertrag einer Geldanlage.\n") == true)
+        #expect(
+            controller.resultsView.string.contains("TRANSLATION AND DEFINITION  •  COPY\n1\tRendite  finance\n\tDer Ertrag einer Geldanlage.\n")
+                == true)
     }
 
     @Test func rejectedKeyLinksToSettings() async {
@@ -43,7 +44,7 @@ struct ClaudeLookupTests {
         #expect(delegate.settingsWindow.window.isVisible == true)
         #expect(
             (delegate.settingsWindow.window.contentViewController as? NSTabViewController)?.tabViewItems.map(\.label) == [
-                "General", "Lookup", "Claude"
+                "General", "Lookup", "Typography", "API Keys"
             ])
     }
 

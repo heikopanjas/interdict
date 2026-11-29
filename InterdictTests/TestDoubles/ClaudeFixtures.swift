@@ -13,8 +13,8 @@ enum ClaudeFixtures {
         ])
     }
 
-    static func answer(result: String = "found", uncertain: Bool = false, senses: [[String: String]]) -> String {
-        let data = Self.json(["result": result, "uncertain": uncertain, "senses": senses])
+    static func answer(result: String = "found", reliability: Int = 90, senses: [[String: String]]) -> String {
+        let data = Self.json(["result": result, "reliability": reliability, "senses": senses])
         return String(decoding: data, as: UTF8.self)
     }
 

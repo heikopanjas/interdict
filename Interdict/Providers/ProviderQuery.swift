@@ -6,6 +6,8 @@ internal struct ProviderQuery: Equatable, Sendable {
     internal let sourceLanguage: SourceLanguage
     internal let translationLanguage: Language
     internal let explanationLanguage: Language
+    /// The model to ask. Empty means the provider's default.
+    internal var model = ""
 
     internal var textKind: TextKind {
         return TextKind(classifying: self.text)

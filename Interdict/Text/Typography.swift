@@ -11,28 +11,38 @@ internal struct Typography {
     nonisolated internal static let paragraphSpacing: CGFloat = 6
     nonisolated internal static let sectionSpacing: CGFloat = 20
     /// Space between a translation and its definition or summary.
-    nonisolated internal static let withinSenseSpacing: CGFloat = 10
-    /// Space above each sense after the first. It is much wider than the space inside a sense, so each translation reads with its definition.
-    nonisolated internal static let senseSpacing: CGFloat = 24
-    nonisolated internal static let readingLineHeightMultiple: CGFloat = 1.3
+    nonisolated internal static let withinSenseSpacing: CGFloat = 4
+    /// Space above each sense after the first, four times the space inside a sense, so the groups stay distinct.
+    nonisolated internal static let senseSpacing: CGFloat = 16
     nonisolated internal static let labelTracking: CGFloat = 0.6
     internal static let languageAttribute = NSAttributedString.Key(kCTLanguageAttributeName as String)
 
     internal let fonts: any FontProviding
+    internal let settings: TypographySettings
 
-    internal init(fonts: any FontProviding = SystemFontProvider()) {
-        self.fonts = fonts
+    /// Styling for the chosen typography settings, with the system fonts unless a test provides others.
+    internal init(settings: TypographySettings = .standard, fonts: (any FontProviding)? = nil) {
+        self.settings = settings
+        self.fonts = fonts ?? SystemFontProvider(settings: settings)
     }
 
     /// Attributes for a run of text. A language tag makes hyphenation and line breaking follow that language.
     internal func attributes(
         for role: TextRole, language: Language? = nil, indented: Bool = false, spacing: ParagraphSpacing = .regular
     ) -> [NSAttributedString.Key: Any] {
+        let font = self.fonts.font(for: role)
         var attributes: [NSAttributedString.Key: Any] = [
-            .font: self.fonts.font(for: role),
+            .font: font,
             .foregroundColor: Self.color(for: role),
-            .paragraphStyle: Self.paragraphStyle(for: role, indented: indented, spacing: spacing)
+            .paragraphStyle: self.paragraphStyle(for: role, indented: indented, spacing: spacing)
         ]
+        if Self.isReading(role) == true {
+            attributes[.ligature] = (self.settings.ligatures == true) ? 1 : 0
+            let tracking = self.settings.characterSpacing.em * font.pointSize
+            if tracking != 0 {
+                attributes[.kern] = tracking
+            }
+        }
         if role == .sectionLabel {
             attributes[.kern] = Self.labelTracking
         }
@@ -57,8 +67,6 @@ internal struct Typography {
                 return .labelColor
             case .explanation:
                 return .labelColor
-            case .dictionaryEntry:
-                return .labelColor
             case .status:
                 return .secondaryLabelColor
             case .action:
@@ -68,14 +76,26 @@ internal struct Typography {
         }
     }
 
-    /// Paragraph style for a role. Indented paragraphs belong to a numbered sense and wrap at the sense indent.
-    internal static func paragraphStyle(for role: TextRole, indented: Bool, spacing: ParagraphSpacing) -> NSParagraphStyle {
+    /// Whether a role is reading text, set in the reading font, rather than interface text.
+    internal static func isReading(_ role: TextRole) -> Bool {
+        return role == .input || role == .translation || role == .explanation
+    }
+
+    /// Paragraph style for a role. Indented paragraphs belong to a numbered sense and wrap at the sense indent. Spacing follows the
+    /// chosen paragraph spacing; definitions and summaries take the chosen line spacing and hyphenation; reading text in the results
+    /// takes the chosen alignment.
+    internal func paragraphStyle(for role: TextRole, indented: Bool, spacing: ParagraphSpacing) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
-        style.paragraphSpacing = spacing.after
-        style.paragraphSpacingBefore = spacing.before
-        if role == .explanation || role == .dictionaryEntry {
-            style.lineHeightMultiple = Self.readingLineHeightMultiple
-            style.usesDefaultHyphenation = true
+        let factor = self.settings.paragraphSpacing.factor
+        style.paragraphSpacing = spacing.after * factor
+        style.paragraphSpacingBefore = spacing.before * factor
+        if role == .explanation {
+            style.lineHeightMultiple = self.settings.lineSpacing.lineHeightMultiple
+            // The system default hyphenates rarely in wide, ragged lines. A factor of 1 tries to hyphenate wherever a word part fits.
+            style.hyphenationFactor = (self.settings.hyphenation == true) ? 1 : 0
+        }
+        if role == .translation || role == .explanation {
+            style.alignment = self.settings.alignment.textAlignment
         }
         if indented == true {
             style.headIndent = Self.senseIndent
