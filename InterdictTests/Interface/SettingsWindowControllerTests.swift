@@ -21,6 +21,21 @@ struct SettingsWindowControllerTests {
         #expect((controller.window.contentViewController as? NSTabViewController)?.tabViewItems.map(\.label) == ["General"])
     }
 
+    @Test func showOpensTheGivenPane() throws {
+        let general = self.makeGeneral()
+        let about = AboutSettingsViewController(info: AboutSettingsViewControllerTests.info, updater: UpdaterSpy(), updatesEnabled: true)
+        let controller = SettingsWindowController(
+            panes: [general, about], application: self.test.application, notifications: self.test.notifications)
+        defer { controller.window.close() }
+        let tabs = try #require(controller.window.contentViewController as? NSTabViewController)
+        controller.show(about)
+        #expect(tabs.selectedTabViewItemIndex == 1)
+        controller.show()
+        #expect(tabs.selectedTabViewItemIndex == 1)
+        controller.show(general)
+        #expect(tabs.selectedTabViewItemIndex == 0)
+    }
+
     @Test func returningToTheAppRefreshesThePanes() {
         let general = self.makeGeneral()
         let controller = SettingsWindowController(panes: [general], application: self.test.application, notifications: self.test.notifications)

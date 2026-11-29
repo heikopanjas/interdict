@@ -17,7 +17,7 @@ internal enum MainMenu {
 
     private static func appMenu(actions: any AppMenuActions) -> NSMenu {
         let menu = NSMenu(title: String(localized: "Interdict"))
-        menu.addItem(Self.item(String(localized: "About Interdict"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), key: ""))
+        menu.addItem(Self.item(String(localized: "About Interdict"), action: #selector(AppMenuActions.showAbout(_:)), key: "", target: actions))
         menu.addItem(.separator())
         menu.addItem(Self.item(String(localized: "Settings…"), action: #selector(AppMenuActions.showSettings(_:)), key: ",", target: actions))
         menu.addItem(.separator())

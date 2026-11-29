@@ -42,6 +42,7 @@ Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveal
 | **Read Selected Text** | Off by default. When on, the shortcut reads the selected text of the active app through Accessibility. When off, Interdict reads neither the selection nor presses ⌘C; only the Clipboard Fallback, if on, supplies text. The checkbox sits directly above Copy Selection Fallback, which applies only while reading is on. |
 | **Clipboard Fallback** | Off by default. Shown as "Look up the clipboard text when no selected text is available". When no selected text is available, because Read Selected Text is off or no selection was found, Interdict looks up the plain text on the clipboard. |
 | **Copy Selection Fallback** | Off by default. When on, apps that do not share their selection through Accessibility get a ⌘C copy, and the previous clipboard contents are restored. |
+| **About and Updates** | The last tab, About, replaces the standard About panel: **About Interdict** in the app menu opens it. It shows the icon, name, version with build number, and copyright, then **Check for Updates…** and Sparkle's two settings, automatic checks and automatic download and install. The checkboxes read and write Sparkle's own settings, and Sparkle asks for permission to check on the second launch. Debug builds never check, so the controls are disabled there with a note. |
 
 ### Dock visibility and login behavior
 
@@ -128,11 +129,12 @@ xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform
 | Provider fails or finds no match | The section shows the error or no-match state. The chosen models remain in effect. |
 | Two rapid lookups | A late result from the first lookup cannot overwrite the second. |
 | Change preferences and relaunch | Model and language settings persist. Each API key can be retrieved from the Keychain, replaced, and removed. |
+| Update found by a scheduled check | Sparkle shows it when it can show it in focus. Otherwise a notification announces it, and a click opens Sparkle's update window in front. Permission for notifications is asked only when the first update is announced. |
 | Generate, build, and test | All three commands succeed on macOS. Automated tests for routing, partial failures, and late results use test providers and require no API key. Verify one live Claude call manually. |
 
 ## Future additions
 
-DeepL as an additional translation provider, a structured local Wiktionary dictionary, optional automatic context capture, a cache keyed by providers, languages, input, and sentence context, and Sparkle updates once the first version is done.
+DeepL as an additional translation provider, a structured local Wiktionary dictionary, optional automatic context capture, and a cache keyed by providers, languages, input, and sentence context.
 
 ## References
 

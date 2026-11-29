@@ -32,6 +32,7 @@ env:
   PACKAGE_RESOLVED: Interdict.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
   PROFILE_NAME: Interdict macOS
   PROFILE_APP_ID: 8J2G689FCZ.com.panjas.interdict
+  PACKAGE_CACHE_DIR: .build/SourcePackages
 
 jobs:
   build:
@@ -147,7 +148,8 @@ jobs:
           xcodebuild -resolvePackageDependencies \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
-            -derivedDataPath "$BUILD_DIR"
+            -derivedDataPath "$BUILD_DIR" \
+            -clonedSourcePackagesDirPath "$PACKAGE_CACHE_DIR"
 
       - name: Run Unit Tests
         run: |
@@ -160,6 +162,7 @@ jobs:
             -configuration Debug \
             -destination "$TEST_DESTINATION" \
             -derivedDataPath "$BUILD_DIR" \
+            -clonedSourcePackagesDirPath "$PACKAGE_CACHE_DIR" \
             -resultBundlePath "$RESULT_BUNDLE" \
             SYMROOT="$SYMROOT_DIR" \
             CODE_SIGN_STYLE=Manual \
@@ -197,6 +200,7 @@ jobs:
             -destination "$DESTINATION" \
             -archivePath "$ARCHIVE_PATH" \
             -derivedDataPath "$BUILD_DIR" \
+            -clonedSourcePackagesDirPath "$PACKAGE_CACHE_DIR" \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
             CODE_SIGN_IDENTITY="$APPLE_SIGNING_IDENTITY" \

@@ -8,6 +8,7 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
     internal let settingsWindow: SettingsWindowController
     internal let dockIcon: DockIconController
     internal let accessibilityAccess: AccessibilityAccess
+    internal let about: AboutSettingsViewController
 
     internal init(environment: AppEnvironment) {
         self.environment = environment
@@ -30,8 +31,10 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
         }
         let apiKeys = APIKeysViewController(rows: keyRows)
         let typography = TypographySettingsViewController(preferences: environment.preferences)
+        self.about = AboutSettingsViewController(info: environment.info, updater: environment.updater, updatesEnabled: environment.updatesEnabled)
         self.settingsWindow = SettingsWindowController(
-            panes: [general, lookup, typography, apiKeys], application: environment.application, notifications: environment.notifications)
+            panes: [general, lookup, typography, apiKeys, self.about], application: environment.application,
+            notifications: environment.notifications)
         self.lookupWindow = LookupWindowController(
             registry: environment.registry, preferences: environment.preferences, screens: environment.screens,
             application: environment.application, pasteboard: environment.pasteboard)
@@ -82,6 +85,10 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
 
     @objc internal func showSettings(_ sender: Any?) -> Void {
         self.settingsWindow.show()
+    }
+
+    @objc internal func showAbout(_ sender: Any?) -> Void {
+        self.settingsWindow.show(self.about)
     }
 
     /// Captures the selection before Interdict activates, then looks it up or opens manual entry with the reason.

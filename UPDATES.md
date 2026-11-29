@@ -4,6 +4,18 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.21.0, sparkle updates and about tab 13:13)
+
+- automatic updates with sparkle 2.10.1, pinned with exactversion; the feed is https://heikopanjas.github.io/interdict/appcast.xml, signed with a new eddsa key pair for interdict (keychain account com.panjas.interdict), and info.plist requires a signed feed and verified archives
+- rationale for a new key: a leak or rotation then affects only interdict, not token torch
+- the standard about panel is gone; about interdict opens a new about tab, the last settings tab, with the icon, name, version and build, copyright, check for updates, and sparkle's automatic check and download settings
+- debug builds and the test host never start the updater, so a development build never replaces itself; the about tab disables the update controls there and says why
+- updates found by a scheduled check use sparkle's gentle reminders: when sparkle cannot show the update in focus, a notification announces it and a click brings sparkle's window to the front; this matters most with the dock icon hidden, where an alert could open behind other windows
+- notification permission is asked only when the first update is announced, not at launch
+- release.yml publishes updates as token torch does: an update archive per version on the sparkle-updates prerelease, a signed appcast checked for a higher build number, and a pages job that deploys the feed; all xcodebuild calls resolve packages to .build/SourcePackages so sparkle's tools have a fixed path
+- the copyright line comes from nshumanreadablecopyright, without a year
+- version bump: 0.20.0 to 0.21.0 (MINOR - automatic updates and about tab)
+
 ### 2026-11-29 (v0.20.0, quiet launches and reopen by source 12:58)
 
 - the first launch opens settings for the initial setup; every later launch, at login or by hand, opens no window

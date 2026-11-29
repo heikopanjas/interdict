@@ -6,6 +6,8 @@ PROJECT="${ROOT}/Interdict.xcodeproj"
 SCHEME="Interdict"
 APP_NAME="Interdict"
 BUILD_DIR="${ROOT}/.build"
+# Packages resolve to a fixed folder, so Sparkle's generate_keys and generate_appcast sit at a known path.
+PACKAGES_DIR="${BUILD_DIR}/SourcePackages"
 # SYMROOT must be absolute and passed explicitly. A relative value resolves inside each Swift package's checkout,
 # and without it Xcode's global build-location preference can move the products directory.
 SYMROOT_DIR="${BUILD_DIR}/Products"
@@ -118,7 +120,7 @@ require_profile() {
 }
 
 xcodebuild_common() {
-    xcodebuild -project "$PROJECT" -scheme "$SCHEME" -derivedDataPath "$BUILD_DIR" "$@"
+    xcodebuild -project "$PROJECT" -scheme "$SCHEME" -derivedDataPath "$BUILD_DIR" -clonedSourcePackagesDirPath "$PACKAGES_DIR" "$@"
 }
 
 clean_debug() {

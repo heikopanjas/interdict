@@ -37,6 +37,9 @@ packages:
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     exactVersion: 3.1.0
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 
 targets:
   Interdict:
@@ -46,6 +49,7 @@ targets:
       - Interdict
     dependencies:
       - package: KeyboardShortcuts
+      - package: Sparkle
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -54,7 +58,10 @@ targets:
         CODE_SIGN_STYLE: Manual
         ENABLE_HARDENED_RUNTIME: YES
         GENERATE_INFOPLIST_FILE: YES
+        # Xcode merges the generated keys into this file, which holds the Sparkle keys that have no build setting.
+        INFOPLIST_FILE: Interdict/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Interdict
+        INFOPLIST_KEY_NSHumanReadableCopyright: Copyright © Heiko Panjas
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.reference
         INFOPLIST_KEY_NSPrincipalClass: NSApplication
         PRODUCT_BUNDLE_IDENTIFIER: com.panjas.interdict

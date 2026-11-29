@@ -161,6 +161,10 @@ struct AppDelegateTests {
         #expect(delegate.lookupWindow.window.isVisible == true)
         delegate.showSettings(nil)
         #expect(delegate.settingsWindow.window.isVisible == true)
+        delegate.showAbout(nil)
+        let tabs = delegate.settingsWindow.window.contentViewController as? NSTabViewController
+        #expect(tabs?.tabViewItems.last?.viewController === delegate.about)
+        #expect(tabs?.selectedTabViewItemIndex == 4)
     }
 
     @Test func lookupWindowReachesSettings() {

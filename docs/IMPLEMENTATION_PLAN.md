@@ -289,7 +289,7 @@ Goal: an empty app that generates, builds, tests, lints, and passes the coverage
   - After importing the certificate, decode the `MACOS_PROVISIONING_PROFILE_BASE64` secret into `~/Library/Developer/Xcode/UserData/Provisioning Profiles/` under the profile's UUID, verify with `security cms -D` that it is the "Interdict macOS" profile for `8J2G689FCZ.com.panjas.interdict`, and delete it again in the cleanup step that also removes the signing keychain.
   - The test step also passes empty `PROVISIONING_PROFILE_SPECIFIER` and `CODE_SIGN_ENTITLEMENTS`, in addition to Token Torch's ad-hoc settings.
   - The archive step keeps the project's signing settings (`Developer ID Application`, profile "Interdict macOS") and adds only the CI keychain and the build number.
-  - Drop all Sparkle and GitHub Pages steps and the `pages` job.
+  - Drop all Sparkle and GitHub Pages steps and the `pages` job. Version 0.21.0 added them back to `release.yml` with Sparkle itself.
   - The test step adds `-resultBundlePath .build/TestResults.xcresult`, then runs the lint and `scripts/coverage-gate.sh`. A failing gate fails the workflow before archiving.
   - Names: `PROJECT: Interdict.xcodeproj`, `SCHEME: Interdict`, `APP_NAME: Interdict`, artifacts `interdict-build-<run>-<timestamp>` and `interdict-v<version>`.
   - `PACKAGE_RESOLVED` points into the generated project, which exists after `xcodegen generate` and package resolution.
@@ -437,7 +437,7 @@ Goal: the spec's phase 1, a working Dock app with a lookup window, Settings, sho
 ### Step 5.2: App delegate, menus, and launch behavior
 
 - `MainMenu` builds the menus in code:
-  - Interdict menu: About Interdict, Settings… (⌘,), Hide, Hide Others, Show All, Quit Interdict (⌘Q).
+  - Interdict menu: About Interdict (opens the About tab of Settings since 0.21.0), Settings… (⌘,), Hide, Hide Others, Show All, Quit Interdict (⌘Q).
   - File menu: New Lookup (⌘N), Close (⌘W).
   - Edit menu: Undo, Redo, Cut, Copy, Paste, Paste and Match Style, Delete, Select All. The text views need it for the standard shortcuts.
   - Window menu.
