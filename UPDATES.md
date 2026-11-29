@@ -4,6 +4,22 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.19.1, hyphenation and input after typography changes 03:15)
+
+- definitions, summaries, and passage translations hyphenate with a hyphenation factor of 1 instead of the system default, which in textkit 2 hardly ever hyphenated wide ragged lines: a long german paragraph got no hyphen at 830 points with the default and one with factor 1. lines of about 110 characters are mostly full, so hyphens stay rare at that width
+- a shortened input text is shortened again after a typography change, so a larger font no longer clips its last line
+- checked that passages follow the typography settings; translation weight applies to term translations only, since passage translations use the lighter reading style
+- version bump: 0.19.0 to 0.19.1 (PATCH - bug fixes)
+
+### 2026-11-29 (v0.19.0, typography settings 03:30)
+
+- a theme chooser (default, eggshell, oled) was built and then removed at the user's request before it was committed; the lookup window keeps the system colors
+- new typography tab, between lookup and api keys, with every text setting textkit 2 offers: reading font (new york, georgia, iowan old style, charter, palatino, baskerville, hoefler text, sf pro), translation weight, text size, figures, line spacing, paragraph spacing, character spacing, alignment, hyphenation, and ligatures; the font menu shows each name in its own typeface
+- a live preview renders a sample lookup with the real results formatter; restore defaults returns to the designed look and is enabled only when something differs
+- every choice is saved on its own preference key, so an unknown stored value resets only that choice; a change restyles the open lookup window at once, including the input height, which grows with the text size
+- figures apply where the font has both styles: new york switches between lining and old-style, georgia keeps its old-style figures
+- version bump: 0.18.3 to 0.19.0 (MINOR - new settings tab)
+
 ### 2026-11-29 (v0.18.3, app icon 02:25)
 
 - the app icon is an eggshell white (#f0ead6) rounded square with a soft shadow and a near-black calligraphic capital i

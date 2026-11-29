@@ -14,7 +14,7 @@ internal final class LanguageSelector: NSObject {
     internal var onChange: () -> Void = {}
 
     private let preferences: Preferences
-    private let typography: Typography
+    private var typography: Typography
 
     internal init(preferences: Preferences, typography: Typography) {
         self.preferences = preferences
@@ -43,6 +43,12 @@ internal final class LanguageSelector: NSObject {
     /// The selector's views from leading to trailing.
     internal var views: [NSView] {
         return [self.sourcePopUp, self.arrowButton, self.translationPopUp]
+    }
+
+    /// Takes new typography, such as a larger text size.
+    internal func apply(_ typography: Typography) -> Void {
+        self.typography = typography
+        self.refresh()
     }
 
     /// Shows the stored languages, which Settings may have changed.

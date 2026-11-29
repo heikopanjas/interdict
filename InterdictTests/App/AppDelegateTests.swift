@@ -169,7 +169,7 @@ struct AppDelegateTests {
         self.test.modelListings = [listing]
         let delegate = self.launch(asLoginItem: true)
         let lookup = try #require(delegate.settingsWindow.panes[1] as? LookupSettingsViewController)
-        let keys = try #require(delegate.settingsWindow.panes[2] as? APIKeysViewController)
+        let keys = try #require(delegate.settingsWindow.panes[3] as? APIKeysViewController)
         _ = lookup.view
         #expect(keys.rows.map(\.provider) == [.claude])
         keys.rows[0].onChange()

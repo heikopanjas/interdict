@@ -20,17 +20,25 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
     private let screens: any ScreenLocating
     private let application: any ActivationPolicyControlling
     private let pasteboard: any PasteboardWriting
-    private let resultsFormatter: ResultsFormatter
-    private let hintFormatter: HintFormatter
+    /// The styling for the saved Typography settings.
+    internal private(set) var typography: Typography
+    private var resultsFormatter: ResultsFormatter
+    private var hintFormatter: HintFormatter
+    /// The hint on screen, so new typography can draw it again.
+    private var shownHint: LookupHint?
+    /// Keeps the input view exactly as high as its visible lines, which grow with the text size.
+    private var termHeight: NSLayoutConstraint?
 
     internal init(
-        registry: ProviderRegistry, preferences: Preferences, typography: Typography, screens: any ScreenLocating,
+        registry: ProviderRegistry, preferences: Preferences, screens: any ScreenLocating,
         application: any ActivationPolicyControlling, pasteboard: any PasteboardWriting
     ) {
         self.preferences = preferences
         self.screens = screens
         self.application = application
         self.pasteboard = pasteboard
+        let typography = Typography(settings: preferences.typographySettings)
+        self.typography = typography
         self.resultsFormatter = ResultsFormatter(typography: typography)
         self.hintFormatter = HintFormatter(typography: typography)
         self.coordinator = LookupCoordinator(registry: registry)
@@ -140,7 +148,27 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
 
     private func show(_ hint: LookupHint) -> Void {
         self.showsResults = false
+        self.shownHint = hint
         self.resultsView.show(self.hintFormatter.format(hint))
+    }
+
+    /// Takes the saved Typography settings: the input, the language selector, and whatever the results show change at once.
+    internal func applyTypography() -> Void {
+        self.typography = Typography(settings: self.preferences.typographySettings)
+        self.resultsFormatter = ResultsFormatter(typography: self.typography)
+        self.hintFormatter = HintFormatter(typography: self.typography)
+        self.termView.apply(self.typography, role: .input)
+        self.termHeight?.constant = self.termView.heightForVisibleLines
+        self.languageSelector.apply(self.typography)
+        self.fitTitlebarAccessory()
+        if self.showsResults == true {
+            if let state = self.coordinator.state {
+                self.showResults(for: state)
+            }
+        }
+        else if let hint = self.shownHint {
+            self.show(hint)
+        }
     }
 
     /// Fits the title bar to the new language names. Shown results are looked up again, so they follow the new languages.
@@ -192,11 +220,13 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
+        let termHeight = termScroll.heightAnchor.constraint(equalToConstant: self.termView.heightForVisibleLines)
+        self.termHeight = termHeight
         NSLayoutConstraint.activate([
             termScroll.topAnchor.constraint(equalTo: content.topAnchor, constant: 28),
             termScroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             termScroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            termScroll.heightAnchor.constraint(equalToConstant: self.termView.heightForVisibleLines),
+            termHeight,
             resultsScroll.topAnchor.constraint(equalTo: termScroll.bottomAnchor),
             resultsScroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             resultsScroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),

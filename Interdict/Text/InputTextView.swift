@@ -22,17 +22,31 @@ internal final class InputTextView: NSTextView {
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false
         view.isAutomaticTextReplacementEnabled = false
-        view.font = typography.fonts.font(for: role)
-        view.displayFont = typography.fonts.font(for: role)
-        view.typingAttributes = typography.attributes(for: role)
         view.textContainerInset = NSSize(width: Typography.contentInsets.width, height: Typography.paragraphSpacing)
         view.isVerticallyResizable = true
         view.isHorizontallyResizable = false
         view.autoresizingMask = [.width]
         view.textContainer?.widthTracksTextView = true
         view.setAccessibilityPlaceholderValue(placeholder)
-        view.installPlaceholder(placeholder, font: typography.fonts.font(for: role))
+        view.installPlaceholder(placeholder)
+        view.apply(typography, role: role)
         return view
+    }
+
+    /// Takes new typography: for new typing, the text already there, the placeholder, and the measurements for whole lines.
+    internal func apply(_ typography: Typography, role: TextRole) -> Void {
+        let font = typography.fonts.font(for: role)
+        self.font = font
+        self.displayFont = font
+        self.typingAttributes = typography.attributes(for: role)
+        if let storage = self.textStorage {
+            storage.setAttributes(self.typingAttributes, range: NSRange(location: 0, length: storage.length))
+        }
+        self.placeholderLabel.font = font
+        // A shortened text was measured in the old font, so it is shortened again in the new one.
+        if self.fullText != nil {
+            self.showShortenedText()
+        }
     }
 
     /// Only plain text can be pasted or dropped in, whatever the pasteboard also offers.
@@ -129,9 +143,8 @@ internal final class InputTextView: NSTextView {
         self.inputDelegate?.inputTextViewDidCancel(self)
     }
 
-    private func installPlaceholder(_ placeholder: String, font: NSFont) -> Void {
+    private func installPlaceholder(_ placeholder: String) -> Void {
         self.placeholderLabel.stringValue = placeholder
-        self.placeholderLabel.font = font
         self.placeholderLabel.textColor = .placeholderTextColor
         self.placeholderLabel.translatesAutoresizingMaskIntoConstraints = false
         self.placeholderLabel.setAccessibilityElement(false)

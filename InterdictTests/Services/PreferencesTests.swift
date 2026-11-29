@@ -13,6 +13,7 @@ struct PreferencesTests {
         #expect(preferences.sourceLanguage == .automatic)
         #expect(preferences.translationLanguage == .german)
         #expect(preferences.explanationLanguage == .german)
+        #expect(preferences.typographySettings == .standard)
         #expect(preferences.readsSelectedText == false)
         #expect(preferences.copiesSelectionAsFallback == false)
         #expect(preferences.usesClipboardAsFallback == false)
@@ -28,6 +29,7 @@ struct PreferencesTests {
         preferences.translationLanguage = .english
         preferences.explanationLanguage = .english
         preferences.readsSelectedText = true
+        preferences.typographySettings = Self.changedTypography
         preferences.copiesSelectionAsFallback = true
         preferences.usesClipboardAsFallback = true
 
@@ -38,6 +40,7 @@ struct PreferencesTests {
         #expect(preferences.translationLanguage == .english)
         #expect(preferences.explanationLanguage == .english)
         #expect(preferences.readsSelectedText == true)
+        #expect(preferences.typographySettings == Self.changedTypography)
         #expect(preferences.copiesSelectionAsFallback == true)
         #expect(preferences.usesClipboardAsFallback == true)
         #expect(Set(store.writtenKeys) == Set(Preferences.Key.allCases.map(\.rawValue)))
@@ -66,14 +69,34 @@ struct PreferencesTests {
         #expect(Preferences(store: store).termModel == .standard)
     }
 
+    static let changedTypography = TypographySettings(
+        readingFont: .charter, translationWeight: .bold, textSize: .large, numberStyle: .oldStyle, lineSpacing: .loose,
+        paragraphSpacing: .compact, characterSpacing: .tight, alignment: .justified, hyphenation: false, ligatures: false)
+
+    @Test func unknownTypographyValuesResetOnlyTheirChoice() {
+        let store = KeyValueStoreDouble(values: [
+            Preferences.Key.readingFont.rawValue: "comic-sans",
+            Preferences.Key.textSize.rawValue: TextSize.large.rawValue,
+            Preferences.Key.hyphenation.rawValue: "no",
+            Preferences.Key.ligatures.rawValue: false
+        ])
+        let settings = Preferences(store: store).typographySettings
+        #expect(settings.readingFont == .newYork)
+        #expect(settings.textSize == .large)
+        #expect(settings.hyphenation == true)
+        #expect(settings.ligatures == false)
+    }
+
     @Test func valuesPersistAcrossInstances() {
         let temporary = TemporaryUserDefaults()
         let first = Preferences(store: temporary.defaults)
         first.passageModel = ModelChoice(provider: .openAI, model: "gpt-test")
         first.showsDockIcon = false
+        first.typographySettings = Self.changedTypography
 
         let second = Preferences(store: temporary.defaults)
         #expect(second.passageModel == ModelChoice(provider: .openAI, model: "gpt-test"))
         #expect(second.showsDockIcon == false)
+        #expect(second.typographySettings == Self.changedTypography)
     }
 }

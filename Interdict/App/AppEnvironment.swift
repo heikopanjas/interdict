@@ -24,7 +24,6 @@ internal struct AppEnvironment {
     internal let apiKeys: [ProviderID: KeychainStore]
     internal let modelListings: [any ModelListing]
     internal let registry: ProviderRegistry
-    internal let typography: Typography
 
     internal static func live() -> AppEnvironment {
         let application = NSApplication.shared
@@ -52,7 +51,6 @@ internal struct AppEnvironment {
             notifications: NotificationCenter.default, appleEvents: NSAppleEventManager.shared(), shortcuts: .live, screens: SystemScreenLocator(),
             selection: AccessibilitySelectionSource(api: .live), copier: SelectionCopier(pasteboard: NSPasteboard.general, keyboard: .live),
             clipboard: NSPasteboard.general,
-            accessibility: .live, apiKeys: apiKeys, modelListings: modelProviders, registry: registry,
-            typography: Typography())
+            accessibility: .live, apiKeys: apiKeys, modelListings: modelProviders, registry: registry)
     }
 }

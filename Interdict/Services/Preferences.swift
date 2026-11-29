@@ -10,6 +10,16 @@ internal final class Preferences {
         case sourceLanguage
         case translationLanguage
         case explanationLanguage
+        case readingFont
+        case translationWeight
+        case textSize
+        case numberStyle
+        case lineSpacing
+        case paragraphSpacing
+        case characterSpacing
+        case textAlignment
+        case hyphenation
+        case ligatures
         case readsSelectedText
         case copiesSelectionAsFallback
         case usesClipboardAsFallback
@@ -27,6 +37,37 @@ internal final class Preferences {
         }
         set {
             self.store.set(newValue, forKey: Key.showsDockIcon.rawValue)
+        }
+    }
+
+    /// The Typography settings. Each choice is stored on its own, so an unknown value resets only that choice.
+    internal var typographySettings: TypographySettings {
+        get {
+            let standard = TypographySettings.standard
+            var settings = TypographySettings()
+            settings.readingFont = self.value(for: .readingFont, fallback: standard.readingFont)
+            settings.translationWeight = self.value(for: .translationWeight, fallback: standard.translationWeight)
+            settings.textSize = self.value(for: .textSize, fallback: standard.textSize)
+            settings.numberStyle = self.value(for: .numberStyle, fallback: standard.numberStyle)
+            settings.lineSpacing = self.value(for: .lineSpacing, fallback: standard.lineSpacing)
+            settings.paragraphSpacing = self.value(for: .paragraphSpacing, fallback: standard.paragraphSpacing)
+            settings.characterSpacing = self.value(for: .characterSpacing, fallback: standard.characterSpacing)
+            settings.alignment = self.value(for: .textAlignment, fallback: standard.alignment)
+            settings.hyphenation = self.flag(for: .hyphenation, fallback: standard.hyphenation)
+            settings.ligatures = self.flag(for: .ligatures, fallback: standard.ligatures)
+            return settings
+        }
+        set {
+            self.store.set(newValue.readingFont.rawValue, forKey: Key.readingFont.rawValue)
+            self.store.set(newValue.translationWeight.rawValue, forKey: Key.translationWeight.rawValue)
+            self.store.set(newValue.textSize.rawValue, forKey: Key.textSize.rawValue)
+            self.store.set(newValue.numberStyle.rawValue, forKey: Key.numberStyle.rawValue)
+            self.store.set(newValue.lineSpacing.rawValue, forKey: Key.lineSpacing.rawValue)
+            self.store.set(newValue.paragraphSpacing.rawValue, forKey: Key.paragraphSpacing.rawValue)
+            self.store.set(newValue.characterSpacing.rawValue, forKey: Key.characterSpacing.rawValue)
+            self.store.set(newValue.alignment.rawValue, forKey: Key.textAlignment.rawValue)
+            self.store.set(newValue.hyphenation, forKey: Key.hyphenation.rawValue)
+            self.store.set(newValue.ligatures, forKey: Key.ligatures.rawValue)
         }
     }
 
@@ -116,6 +157,13 @@ internal final class Preferences {
             return .standard
         }
         return choice
+    }
+
+    private func flag(for key: Key, fallback: Bool) -> Bool {
+        guard let value = self.store.object(forKey: key.rawValue) as? Bool else {
+            return fallback
+        }
+        return value
     }
 
     private func value<Value: RawRepresentable>(for key: Key, fallback: Value) -> Value where Value.RawValue == String {

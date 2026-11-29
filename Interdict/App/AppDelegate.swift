@@ -30,14 +30,18 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
             }
         }
         let apiKeys = APIKeysViewController(rows: keyRows)
+        let typography = TypographySettingsViewController(preferences: environment.preferences)
         self.settingsWindow = SettingsWindowController(
-            panes: [general, lookup, apiKeys], application: environment.application, notifications: environment.notifications)
+            panes: [general, lookup, typography, apiKeys], application: environment.application, notifications: environment.notifications)
         self.lookupWindow = LookupWindowController(
-            registry: environment.registry, preferences: environment.preferences, typography: environment.typography, screens: environment.screens,
+            registry: environment.registry, preferences: environment.preferences, screens: environment.screens,
             application: environment.application, pasteboard: environment.pasteboard)
         super.init()
         self.lookupWindow.openSettings = { [weak self] in
             self?.settingsWindow.show()
+        }
+        typography.onChange = { [weak self] in
+            self?.lookupWindow.applyTypography()
         }
         self.lookupWindow.openAccessibilitySettings = { [weak self] in
             self?.accessibilityAccess.requestAccess()

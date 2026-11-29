@@ -40,8 +40,7 @@ final class TestEnvironment {
             notifications: self.notifications, appleEvents: self.appleEvents, shortcuts: self.shortcuts.registry, screens: self.screens,
             selection: self.selection, copier: self.copier, clipboard: self.clipboard.pasteboard, accessibility: self.accessibility.api,
             apiKeys: [.claude: self.keychain], modelListings: self.modelListings,
-            registry: ProviderRegistry(providers: self.providers),
-            typography: Typography())
+            registry: ProviderRegistry(providers: self.providers))
     }
 
     var keychain: KeychainStore {
@@ -68,7 +67,7 @@ final class TestEnvironment {
 
     func makeLookupWindow() -> LookupWindowController {
         return LookupWindowController(
-            registry: ProviderRegistry(providers: self.providers), preferences: self.preferences, typography: Typography(), screens: self.screens,
+            registry: ProviderRegistry(providers: self.providers), preferences: self.preferences, screens: self.screens,
             application: self.application, pasteboard: self.pasteboard)
     }
 }
