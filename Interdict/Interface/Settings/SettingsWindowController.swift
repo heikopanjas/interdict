@@ -47,7 +47,11 @@ internal final class SettingsWindowController: NSObject {
         }
     }
 
-    internal func show() -> Void {
+    /// Opens the window, on the given pane's tab when there is one.
+    internal func show(_ pane: (NSViewController & SettingsPane)? = nil) -> Void {
+        if let pane = pane, let item = (self.window.contentViewController as? NSTabViewController)?.tabViewItem(for: pane) {
+            item.tabView?.selectTabViewItem(item)
+        }
         self.refresh()
         self.application.activate()
         self.window.makeKeyAndOrderFront(nil)

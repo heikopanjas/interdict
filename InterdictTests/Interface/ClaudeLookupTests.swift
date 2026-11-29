@@ -44,7 +44,7 @@ struct ClaudeLookupTests {
         #expect(delegate.settingsWindow.window.isVisible == true)
         #expect(
             (delegate.settingsWindow.window.contentViewController as? NSTabViewController)?.tabViewItems.map(\.label) == [
-                "General", "Lookup", "Typography", "API Keys"
+                "General", "Lookup", "Typography", "API Keys", "About"
             ])
     }
 

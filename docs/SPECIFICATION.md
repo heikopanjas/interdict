@@ -42,13 +42,14 @@ Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveal
 | **Read Selected Text** | Off by default. When on, the shortcut reads the selected text of the active app through Accessibility. When off, Interdict reads neither the selection nor presses ⌘C; only the Clipboard Fallback, if on, supplies text. The checkbox sits directly above Copy Selection Fallback, which applies only while reading is on. |
 | **Clipboard Fallback** | Off by default. Shown as "Look up the clipboard text when no selected text is available". When no selected text is available, because Read Selected Text is off or no selection was found, Interdict looks up the plain text on the clipboard. |
 | **Copy Selection Fallback** | Off by default. When on, apps that do not share their selection through Accessibility get a ⌘C copy, and the previous clipboard contents are restored. |
+| **About and Updates** | The last tab, About, replaces the standard About panel: **About Interdict** in the app menu opens it. It shows the icon, name, version with build number, and copyright, then **Check for Updates…** and Sparkle's two settings, automatic checks and automatic download and install. The checkboxes read and write Sparkle's own settings, and Sparkle asks for permission to check on the second launch. Debug builds never check, so the controls are disabled there with a note. |
 
 ### Dock visibility and login behavior
 
 - Use the normal bundled-app configuration at launch. On the main thread, apply `.regular` when **Show Dock Icon** is on and `.accessory` when it is off via `NSApplication.setActivationPolicy(_:)`. Apply the saved preference during startup. If the policy change fails, show the effective state and keep the setting recoverable.
-- Handle explicit open and reopen events so the lookup window is accessible even when the Dock icon is hidden. In both modes, the global shortcut can open the window and its **Settings…** action can restore the Dock icon. Use standard AppKit app menus in regular mode.
+- Clicking the Dock icon brings up the lookup window. Opening the running app again, from Finder, Spotlight, or `open`, opens Settings, so Settings and **Quit Interdict** stay reachable even when the Dock icon is hidden. Both send the same reopen event, and only the Dock's comes from the Dock process. In both modes, the global shortcut opens the lookup window and its **Settings…** action can restore the Dock icon. Use standard AppKit app menus in regular mode.
 - Use `SMAppService.mainApp` for **Launch at Login**. Register when the user turns the setting on and unregister when they turn it off. Read `.status` when Settings opens, after changes, and when returning from System Settings. Show **Approval Required** with an **Open Login Items Settings** action when macOS reports `.requiresApproval`. Surface registration errors and show the effective status.
-- An identified login launch starts the app quietly and registers the global shortcut. An explicit launch opens the manual lookup window. A launch by itself makes no provider request. Dock visibility and login registration are independent.
+- The first launch opens Settings for the initial setup. Every later launch, at login or by hand, starts the app quietly and registers the global shortcut. macOS does not mark `SMAppService` launches as login launches, so the app does not tell them apart. A launch by itself makes no provider request. Dock visibility and login registration are independent.
 
 ## Text selection and context
 
@@ -115,8 +116,8 @@ xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform
 
 | Case | Expected result |
 | --- | --- |
-| Fresh install and explicit launch | The Dock icon is visible and manual input is available. Launch at Login is off. |
-| Toggle **Show Dock Icon** | Turning it off removes the icon and turning it on restores it immediately. The preference survives a relaunch. With the icon hidden, the global shortcut and opening the app from Finder both reach Settings through the lookup window. |
+| Fresh install and first launch | Settings opens. The Dock icon is visible and Launch at Login is off. Later launches open no window. A Dock click brings up the lookup window, and opening the running app again from Finder opens Settings. |
+| Toggle **Show Dock Icon** | Turning it off removes the icon and turning it on restores it immediately. The preference survives a relaunch. With the icon hidden, opening the app from Finder opens Settings, and the global shortcut reaches it through the lookup window. |
 | Record a different shortcut | The new shortcut works while another app is active. The old shortcut stops triggering Interdict. The new shortcut survives a relaunch. |
 | Toggle **Launch at Login** | The installed app starts on the next login when enabled and macOS has approved it. With the setting off, it does not start via login-item registration. Check both with macOS window restoration disabled and verify that hiding the Dock icon does not affect login registration. |
 | System Settings changes the login item | Returning to Interdict reflects the actual macOS status. Approval-required and failed registration states are visible. |
@@ -128,11 +129,12 @@ xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform
 | Provider fails or finds no match | The section shows the error or no-match state. The chosen models remain in effect. |
 | Two rapid lookups | A late result from the first lookup cannot overwrite the second. |
 | Change preferences and relaunch | Model and language settings persist. Each API key can be retrieved from the Keychain, replaced, and removed. |
+| Update found by a scheduled check | Sparkle shows it when it can show it in focus. Otherwise a notification announces it, and a click opens Sparkle's update window in front. Permission for notifications is asked only when the first update is announced. |
 | Generate, build, and test | All three commands succeed on macOS. Automated tests for routing, partial failures, and late results use test providers and require no API key. Verify one live Claude call manually. |
 
 ## Future additions
 
-DeepL as an additional translation provider, a structured local Wiktionary dictionary, optional automatic context capture, a cache keyed by providers, languages, input, and sentence context, and Sparkle updates once the first version is done.
+DeepL as an additional translation provider, a structured local Wiktionary dictionary, optional automatic context capture, and a cache keyed by providers, languages, input, and sentence context.
 
 ## References
 

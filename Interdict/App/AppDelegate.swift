@@ -8,7 +8,7 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
     internal let settingsWindow: SettingsWindowController
     internal let dockIcon: DockIconController
     internal let accessibilityAccess: AccessibilityAccess
-    internal private(set) var launchContext: LaunchContext = .explicit
+    internal let about: AboutSettingsViewController
 
     internal init(environment: AppEnvironment) {
         self.environment = environment
@@ -31,8 +31,10 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
         }
         let apiKeys = APIKeysViewController(rows: keyRows)
         let typography = TypographySettingsViewController(preferences: environment.preferences)
+        self.about = AboutSettingsViewController(info: environment.info, updater: environment.updater, updatesEnabled: environment.updatesEnabled)
         self.settingsWindow = SettingsWindowController(
-            panes: [general, lookup, typography, apiKeys], application: environment.application, notifications: environment.notifications)
+            panes: [general, lookup, typography, apiKeys, self.about], application: environment.application,
+            notifications: environment.notifications)
         self.lookupWindow = LookupWindowController(
             registry: environment.registry, preferences: environment.preferences, screens: environment.screens,
             application: environment.application, pasteboard: environment.pasteboard)
@@ -48,24 +50,28 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
         }
     }
 
-    internal func applicationWillFinishLaunching(_ notification: Notification) -> Void {
-        self.launchContext = LaunchContextReader(events: self.environment.appleEvents).read()
-    }
-
     internal func applicationDidFinishLaunching(_ notification: Notification) -> Void {
         self.dockIcon.applyPreference()
         MainMenu.install(in: self.environment.menuHost, actions: self)
         LookupShortcut(registry: self.environment.shortcuts).register { [weak self] in
             _ = self?.shortcutPressed()
         }
-        // A login launch stays quiet. An explicit launch opens the window for manual entry. Neither starts a lookup.
-        if self.launchContext == .explicit {
-            self.lookupWindow.showManualEntry(.manualEntry)
+        // Only the first launch opens a window, Settings for the initial setup. Later launches, at login too, stay quiet.
+        if self.environment.preferences.hasLaunchedBefore == false {
+            self.environment.preferences.hasLaunchedBefore = true
+            self.settingsWindow.show()
         }
     }
 
     internal func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        self.lookupWindow.reveal()
+        // A Dock click brings up the lookup window. Opening the running app again, from Finder or Spotlight, leads to Settings,
+        // where the user can also quit.
+        switch ReopenSourceReader(events: self.environment.appleEvents, applications: self.environment.runningApplications).read() {
+            case .dock:
+                self.lookupWindow.reveal()
+            case .other:
+                self.settingsWindow.show()
+        }
         return false
     }
 
@@ -79,6 +85,10 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
 
     @objc internal func showSettings(_ sender: Any?) -> Void {
         self.settingsWindow.show()
+    }
+
+    @objc internal func showAbout(_ sender: Any?) -> Void {
+        self.settingsWindow.show(self.about)
     }
 
     /// Captures the selection before Interdict activates, then looks it up or opens manual entry with the reason.

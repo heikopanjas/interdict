@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-11-28
+**Last updated:** 2026-11-29
 
 <!-- {preamble} -->
 
@@ -23,6 +23,7 @@ Key features:
 - Every lookup is a single request to the chosen model, so each translation stays grouped with its definition or summary. Never split a lookup across providers again: separate requests broke the grouping
 - Manual input when no selection can be read
 - Dock app with a setting to hide the Dock icon, and an optional login item
+- The first launch opens Settings for the initial setup (`Preferences.hasLaunchedBefore`). Every later launch, at login or by hand, opens no window. A Dock click brings up the lookup window. Opening the running app again from Finder, Spotlight, or `open` opens Settings, where the user can also quit
 - Sixteen languages (Chinese (Simplified), Chinese (Traditional), Dutch, English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Swedish, Turkish, and Ukrainian), each a `Language` case whose raw value is its BCP 47 code, plus automatic source language detection (`SourceLanguage.automatic`, shown as Any Language). Word counts and input shortening use the system's word segmentation, so text without spaces, such as Chinese or Japanese, is measured in words too
 
 The full product requirements, acceptance cases, and implementation phases live in `docs/SPECIFICATION.md`. Read it before implementing a feature. The first release is for personal use.
@@ -37,7 +38,7 @@ The full product requirements, acceptance cases, and implementation phases live 
 - **Project Generation:** XcodeGen, with `project.yml` as the source of truth
 - **Build Tools:** Xcode and `xcodebuild`
 - **Package Manager:** Swift Package Manager, declared through XcodeGen
-- **Dependencies:** [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) by Sindre Sorhus
+- **Dependencies:** [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) by Sindre Sorhus, and [Sparkle](https://github.com/sparkle-project/Sparkle) 2.10.1 for automatic updates, both pinned with `exactVersion` in `project.yml`
 - **AI Providers:** Claude Messages API (initial model `claude-haiku-5-5`), OpenAI Responses API, Mistral chat completions. Users pick OpenAI and Mistral models from each provider's model list
 - **Testing Framework:** Swift Testing, in an XcodeGen unit-test bundle hosted by the app
 - **Formatting:** swift-format (`.swift-format`, 147-column lines, 4-space indent) and `.editorconfig`
@@ -135,7 +136,13 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 - Write every user-facing string with `String(localized:)` and keep it in `Localizable.xcstrings`. The development region is English. Adding a language means adding translations to the catalog, with no code changes. Never build UI text by concatenating localized fragments
 - The app icon is an eggshell white (#F0EAD6) rounded square with a black calligraphic capital I in Apple Chancery, placed by the letter's outline. `scripts/make-icon.swift` renders every `AppIcon` size into the asset catalog; change the artwork there and rerun it, never edit the PNGs by hand
 - `.gitignore` excludes `.build/`, the generated `Interdict.xcodeproj/`, `.DS_Store`, and `.claude/settings.local.json`
-- Build the UI with AppKit. Interdict is a Dock app without a menu bar status item. Use the standard app menu (**New Lookup**, **Settings…**, **Quit Interdict**) and offer **Settings…** in the lookup window
+- Build the UI with AppKit. Interdict is a Dock app without a menu bar status item. Use the standard app menu (**About Interdict**, **New Lookup**, **Settings…**, **Quit Interdict**) and offer **Settings…** in the lookup window
+- There is no About panel. **About Interdict** opens the About tab of Settings (`AboutSettingsViewController`, the last tab), which shows the app details from `AppInfo` and the update controls
+- Automatic updates use Sparkle 2. `AppEnvironment.live()` creates one `SPUStandardUpdaterController` and keeps only its `SPUUpdater`, which holds the user driver. The rest of the app sees the updater as `UpdaterControlling`, which `SPUUpdater` adopts without code of its own. The updater starts only when `AppEnvironment.startsUpdater` is true, which `#if DEBUG` makes false in Debug builds and in the test host, so a development build never replaces itself
+- The About tab's checkboxes read and write Sparkle's own `automaticallyChecksForUpdates` and `automaticallyDownloadsUpdates`; never copy them into `Preferences`. `SUEnableAutomaticChecks` stays out of `Info.plist`, so Sparkle asks for permission on the second launch. **Check for Updates…** binds its enabled state to `canCheckForUpdates`
+- `UpdateReminder` is Sparkle's user driver delegate and the notification center's delegate. It supports gentle reminders: an update Sparkle cannot show in focus is announced by a notification (asking for permission only then), and a click activates Interdict and calls `checkForUpdates()`, which brings Sparkle's window to the front. `UNUserNotificationCenter` adopts `UserNotificationCentering` without code of its own. Tests build a `UNNotificationResponse` with `UNNotificationResponse.click(identifier:)`, because UserNotifications has no initializer for it
+- Never tell login launches from manual ones. macOS does not mark `SMAppService` launches with `keyAELaunchedAsLogInItem`, so Apple event detection opened the window at login. Launch behavior depends only on `Preferences.hasLaunchedBefore`
+- Dock clicks and repeated launches send the same reopen Apple event. `ReopenSourceReader` tells them apart by the sender's bundle ID: only the Dock's event comes from `com.apple.dock`. `NSAppleEventManager` reports the sender PID through `AppleEventSenderProviding`, because a descriptor built in a test cannot carry `keySenderPIDAttr`
 - Keep AppKit controllers, selection capture, lookup coordination, and provider adapters in separate components
 - Favor protocol-oriented design. Every dependency that touches the system, the network, storage, or another component is a protocol, injected through the initializer. Follow the protocol rules in the `swift-coding-conventions` skill
 - Reach system singletons (`URLSession.shared`, `UserDefaults.standard`, `SMAppService.mainApp`, `NSWorkspace.shared`, `NSPasteboard.general`, Keychain, and Accessibility calls) only inside thin adapters that conform to these protocols. All other code depends on the protocols
@@ -159,13 +166,16 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - Tests always run ad-hoc signed, locally too, with `CODE_SIGN_IDENTITY=-`, empty `DEVELOPMENT_TEAM`, empty `PROVISIONING_PROFILE_SPECIFIER`, empty `CODE_SIGN_ENTITLEMENTS`, and `ENABLE_HARDENED_RUNTIME=NO`. macOS refuses to launch an app with `keychain-access-groups` but no matching profile, and the tests never use the real keychain anyway
 - Test builds use their own products folder, `.build/TestProducts`, so the ad-hoc signed test host never replaces the signed Debug app at `.build/Products/Debug`. Both share the bundle ID, and macOS ties the Accessibility permission to the signature, so a replaced app silently loses the permission
 - Tests never call the real Accessibility trust check, so the ad-hoc test host never gets a privacy entry of its own that the user could mistake for Interdict's
-- Sparkle updates come later, after the first version of the app is done. Token Torch's `release.yml` shows the appcast and GitHub Pages setup to copy then
-- Signing secrets: `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `MACOS_PROVISIONING_PROFILE_BASE64`, plus `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, and `APPSTORE_CONNECT_KEY_P8_BASE64` for notarization. The team ID is not a secret
+- Every `xcodebuild` call in `build.sh` and both workflows passes `-clonedSourcePackagesDirPath .build/SourcePackages`, so Sparkle's `generate_keys` and `generate_appcast` sit in `.build/SourcePackages/artifacts/sparkle/Sparkle/bin/`
+- Sparkle publishing follows Token Torch's `release.yml`. After notarization the release job packages `interdict-update-v<version>.zip` (app only) with the changelog as `interdict-update-v<version>.md`, adds the earlier archives from the `sparkle-updates` prerelease, fails unless the build number is higher than every build in the live appcast, signs the feed with `generate_appcast` (`SPARKLE_ED_PRIVATE_KEY` on standard input, embedded notes, no deltas), and validates it. On pushes to `main` it uploads the archive to `sparkle-updates` (a prerelease, never latest) after the `v<version>` release exists, and the `pages` job then deploys only `appcast.xml` to `https://heikopanjas.github.io/interdict/appcast.xml`
+- GitHub Pages must use **GitHub Actions** as its source, and the `github-pages` environment's deployment branches must include `main`, or the `pages` job is rejected
+- Signing secrets: `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `MACOS_PROVISIONING_PROFILE_BASE64`, plus `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, and `APPSTORE_CONNECT_KEY_P8_BASE64` for notarization, and `SPARKLE_ED_PRIVATE_KEY` for signing the appcast. The team ID is not a secret
 - Set the secrets with the user's scripts from the repository folder: `~/_repos/Scripts/Darwin/gh-notary-secrets.sh` for the certificate and notarization secrets, and `~/_repos/Scripts/Darwin/gh-profile-secret.sh <profile>` for `MACOS_PROVISIONING_PROFILE_BASE64`. Running them writes to GitHub, so only on request
 
 ### Security & Safety
 
 - Never include API keys, tokens, or credentials in code
+- `Interdict/Info.plist` holds only the Sparkle keys, and Xcode merges the generated keys into it: `SUFeedURL`, `SUPublicEDKey`, `SURequireSignedFeed`, and `SUVerifyUpdateBeforeExtraction`. The EdDSA key pair lives in the login keychain under account `com.panjas.interdict`; its private key belongs in the `SPARKLE_ED_PRIVATE_KEY` secret and an offline backup. Never replace `SUPublicEDKey` without a key rotation plan, because every installed copy trusts only that key. `AppInfoTests.sparkleRequiresSignedFeedAndVerifiedArchives` guards these keys
 - Always require explicit human confirmation before commits
 - Maintain conventional commit message standards
 - Keep change history transparent through commit messages
@@ -176,7 +186,7 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - Never show or log more than the last four characters of the key. Reject Claude subscription tokens (`sk-ant-oat…`) before sending a request, because the Messages API refuses them
 - Never log API keys, selected text, context sentences, or raw provider responses
 - `DiagnosticLog.selection` (subsystem `com.panjas.interdict`, category `selection`) records the steps of selection capture: Accessibility error codes, the selected range length, the result kind, and the copy fallback's outcome. Entries carry codes and booleans only. Read them with `/usr/bin/log show --last 10m --predicate 'subsystem == "com.panjas.interdict"'`
-- When no selection can be determined, the clipboard fallback (on by default) looks up the plain text already on the clipboard. It only reads, and it skips the case of missing Accessibility access
+- When no selection can be determined, the clipboard fallback (off by default) looks up the plain text already on the clipboard. It only reads, and it skips the case of missing Accessibility access
 - Safari ignores the synthetic ⌘C, so Safari selections reach Interdict through Accessibility or the clipboard fallback only
 - Synthetic ⌘C events carry the character "c" as well as the key code, because some apps, such as Ghostty, match shortcuts by character
 - A lookup leaves the clipboard untouched, except for the opt-in copy fallback. That fallback presses ⌘C only in apps that do not share their selection through Accessibility, and restores the previous clipboard contents right after reading the copy. An explicit **Copy** action writes to the pasteboard

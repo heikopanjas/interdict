@@ -44,12 +44,14 @@ struct MainMenuTests {
     @Test func appActionsTargetTheDelegate() throws {
         let settings = try #require(self.item("Settings…"))
         let newLookup = try #require(self.item("New Lookup"))
-        #expect(settings.target === self.actions)
-        #expect(newLookup.target === self.actions)
-        _ = NSApplication.shared.sendAction(try #require(settings.action), to: settings.target, from: settings)
-        _ = NSApplication.shared.sendAction(try #require(newLookup.action), to: newLookup.target, from: newLookup)
+        let about = try #require(self.item("About Interdict"))
+        for item in [settings, newLookup, about] {
+            #expect(item.target === self.actions)
+            _ = NSApplication.shared.sendAction(try #require(item.action), to: item.target, from: item)
+        }
         #expect(self.actions.showSettingsCount == 1)
         #expect(self.actions.newLookupCount == 1)
+        #expect(self.actions.showAboutCount == 1)
     }
 
     @Test func standardActionsGoToTheResponderChain() throws {

@@ -4,6 +4,30 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.21.0, sparkle updates and about tab 13:13)
+
+- automatic updates with sparkle 2.10.1, pinned with exactversion; the feed is https://heikopanjas.github.io/interdict/appcast.xml, signed with a new eddsa key pair for interdict (keychain account com.panjas.interdict), and info.plist requires a signed feed and verified archives
+- rationale for a new key: a leak or rotation then affects only interdict, not token torch
+- the standard about panel is gone; about interdict opens a new about tab, the last settings tab, with the icon, name, version and build, copyright, check for updates, and sparkle's automatic check and download settings
+- debug builds and the test host never start the updater, so a development build never replaces itself; the about tab disables the update controls there and says why
+- updates found by a scheduled check use sparkle's gentle reminders: when sparkle cannot show the update in focus, a notification announces it and a click brings sparkle's window to the front; this matters most with the dock icon hidden, where an alert could open behind other windows
+- notification permission is asked only when the first update is announced, not at launch
+- release.yml publishes updates as token torch does: an update archive per version on the sparkle-updates prerelease, a signed appcast checked for a higher build number, and a pages job that deploys the feed; all xcodebuild calls resolve packages to .build/SourcePackages so sparkle's tools have a fixed path
+- the copyright line comes from nshumanreadablecopyright, without a year
+- version bump: 0.20.0 to 0.21.0 (MINOR - automatic updates and about tab)
+
+### 2026-11-29 (v0.20.0, quiet launches and reopen by source 12:58)
+
+- the first launch opens settings for the initial setup; every later launch, at login or by hand, opens no window
+- a dock click still brings up the lookup window; opening the running app again from finder, spotlight, or open now opens settings, so settings and quit stay reachable with the dock icon hidden
+- both send the same reopen apple event; a probe app showed that only the dock's comes from com.apple.dock, while finder and open send it through short-lived helper processes, so the sender's bundle id tells them apart
+- the sender pid is the test seam: a descriptor built in code cannot carry keysenderpidattr, so the nsappleeventmanager adapter reports the pid and tests stub it
+- rationale: a login launch opened the lookup window because macos does not mark smappservice launches with keyaelaunchedasloginitem, so the apple event detection always saw a manual launch; the launch context and its reader were removed
+- a new hasLaunchedBefore preference marks the first launch; installs that already ran see settings once after updating
+- the test host shares the bundle id and sets the flag on its own launch; delete the key to see the first launch again
+- agents.md now says the clipboard fallback is off by default, as it has been since 0.18.2
+- version bump: 0.19.1 to 0.20.0 (MINOR - new launch behavior)
+
 ### 2026-11-29 (v0.19.1, hyphenation and input after typography changes 03:15)
 
 - definitions, summaries, and passage translations hyphenate with a hyphenation factor of 1 instead of the system default, which in textkit 2 hardly ever hyphenated wide ragged lines: a long german paragraph got no hyphen at 830 points with the default and one with factor 1. lines of about 110 characters are mostly full, so hyphens stay rare at that width

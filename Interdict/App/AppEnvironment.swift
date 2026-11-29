@@ -1,5 +1,7 @@
 import AppKit
 import ServiceManagement
+import Sparkle
+import UserNotifications
 
 /// Every dependency of the app, as protocols. `live()` is the only place that names the real system objects.
 @MainActor
@@ -13,7 +15,8 @@ internal struct AppEnvironment {
     internal let urlOpener: any URLOpening
     internal let pasteboard: any PasteboardWriting
     internal let notifications: any NotificationObserving
-    internal let appleEvents: any AppleEventProviding
+    internal let appleEvents: any AppleEventSenderProviding
+    internal let runningApplications: any RunningApplicationLocating
     internal let shortcuts: ShortcutRegistry
     internal let screens: any ScreenLocating
     internal let selection: any SelectionSource
@@ -24,6 +27,18 @@ internal struct AppEnvironment {
     internal let apiKeys: [ProviderID: KeychainStore]
     internal let modelListings: [any ModelListing]
     internal let registry: ProviderRegistry
+    internal let info: AppInfo
+    internal let updater: any UpdaterControlling
+    /// Sparkle's delegate, kept here because Sparkle and the notification center hold it weakly.
+    internal let updateReminder: UpdateReminder
+    /// False in Debug builds, so a development build never replaces itself with the published release.
+    internal let updatesEnabled: Bool
+
+    #if DEBUG
+    internal static let startsUpdater = false
+    #else
+    internal static let startsUpdater = true
+    #endif
 
     internal static func live() -> AppEnvironment {
         let application = NSApplication.shared
@@ -44,13 +59,22 @@ internal struct AppEnvironment {
             }
         }
         let registry = ProviderRegistry(providers: modelProviders)
+        let notificationCenter = UNUserNotificationCenter.current()
+        let updateReminder = UpdateReminder(center: notificationCenter, application: application)
+        notificationCenter.delegate = updateReminder
+        // The updater keeps Sparkle's user driver, so the controller is not needed after it created both.
+        let updater = SPUStandardUpdaterController(startingUpdater: Self.startsUpdater, updaterDelegate: nil, userDriverDelegate: updateReminder)
+            .updater
+        updateReminder.updater = updater
         return AppEnvironment(
             preferences: Preferences(store: UserDefaults.standard), application: application, menuHost: application, terminator: application,
             loginItemService: SMAppService.mainApp, loginItemSettings: SMAppService.self, urlOpener: NSWorkspace.shared,
             pasteboard: NSPasteboard.general,
-            notifications: NotificationCenter.default, appleEvents: NSAppleEventManager.shared(), shortcuts: .live, screens: SystemScreenLocator(),
+            notifications: NotificationCenter.default, appleEvents: NSAppleEventManager.shared(),
+            runningApplications: SystemRunningApplicationLocator(), shortcuts: .live, screens: SystemScreenLocator(),
             selection: AccessibilitySelectionSource(api: .live), copier: SelectionCopier(pasteboard: NSPasteboard.general, keyboard: .live),
             clipboard: NSPasteboard.general,
-            accessibility: .live, apiKeys: apiKeys, modelListings: modelProviders, registry: registry)
+            accessibility: .live, apiKeys: apiKeys, modelListings: modelProviders, registry: registry, info: AppInfo(bundle: .main),
+            updater: updater, updateReminder: updateReminder, updatesEnabled: Self.startsUpdater)
     }
 }

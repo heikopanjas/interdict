@@ -7,6 +7,7 @@ import Foundation
 final class MenuActionsSpy: NSObject, AppMenuActions {
     private(set) var newLookupCount = 0
     private(set) var showSettingsCount = 0
+    private(set) var showAboutCount = 0
 
     func newLookup(_ sender: Any?) {
         self.newLookupCount += 1
@@ -14,5 +15,9 @@ final class MenuActionsSpy: NSObject, AppMenuActions {
 
     func showSettings(_ sender: Any?) {
         self.showSettingsCount += 1
+    }
+
+    func showAbout(_ sender: Any?) {
+        self.showAboutCount += 1
     }
 }
