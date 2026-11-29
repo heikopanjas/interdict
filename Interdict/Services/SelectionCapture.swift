@@ -1,7 +1,7 @@
 import Foundation
 
-/// Determines the text to look up: the selection through Accessibility, then, when the user allows them, a ⌘C copy
-/// and the text already on the clipboard.
+/// Determines the text to look up: when the user allows it, the selection through Accessibility and a ⌘C copy, then, when the
+/// user allows it, the text already on the clipboard.
 @MainActor
 internal struct SelectionCapture {
     internal let source: any SelectionSource
@@ -10,6 +10,13 @@ internal struct SelectionCapture {
     internal let preferences: Preferences
 
     internal func capture() async -> SelectionResult {
+        // Without permission to read selections, Interdict touches neither Accessibility nor the keyboard. The clipboard, which the
+        // user filled on purpose, may still stand in.
+        guard self.preferences.readsSelectedText == true else {
+            DiagnosticLog.selection.notice(
+                "Reading selections is off, clipboard fallback \(self.preferences.usesClipboardAsFallback, privacy: .public)")
+            return self.clipboardText(instead: .noSelection)
+        }
         let accessibilityResult = await self.source.captureSelection()
         DiagnosticLog.selection.notice(
             "Accessibility result: \(accessibilityResult.diagnosticName, privacy: .public), copy fallback \(self.preferences.copiesSelectionAsFallback, privacy: .public), clipboard fallback \(self.preferences.usesClipboardAsFallback, privacy: .public)"

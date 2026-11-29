@@ -13,8 +13,9 @@ struct PreferencesTests {
         #expect(preferences.sourceLanguage == .automatic)
         #expect(preferences.translationLanguage == .german)
         #expect(preferences.explanationLanguage == .german)
+        #expect(preferences.readsSelectedText == false)
         #expect(preferences.copiesSelectionAsFallback == false)
-        #expect(preferences.usesClipboardAsFallback == true)
+        #expect(preferences.usesClipboardAsFallback == false)
     }
 
     @Test func valuesRoundTrip() {
@@ -26,8 +27,9 @@ struct PreferencesTests {
         preferences.sourceLanguage = .german
         preferences.translationLanguage = .english
         preferences.explanationLanguage = .english
+        preferences.readsSelectedText = true
         preferences.copiesSelectionAsFallback = true
-        preferences.usesClipboardAsFallback = false
+        preferences.usesClipboardAsFallback = true
 
         #expect(preferences.showsDockIcon == false)
         #expect(preferences.termModel == ModelChoice(provider: .openAI, model: "gpt-test"))
@@ -35,8 +37,9 @@ struct PreferencesTests {
         #expect(preferences.sourceLanguage == .german)
         #expect(preferences.translationLanguage == .english)
         #expect(preferences.explanationLanguage == .english)
+        #expect(preferences.readsSelectedText == true)
         #expect(preferences.copiesSelectionAsFallback == true)
-        #expect(preferences.usesClipboardAsFallback == false)
+        #expect(preferences.usesClipboardAsFallback == true)
         #expect(Set(store.writtenKeys) == Set(Preferences.Key.allCases.map(\.rawValue)))
     }
 
@@ -46,7 +49,7 @@ struct PreferencesTests {
             Preferences.Key.termModel.rawValue: 7,
             Preferences.Key.passageModel.rawValue: "deepl:model",
             Preferences.Key.sourceLanguage.rawValue: 42,
-            Preferences.Key.translationLanguage.rawValue: "fr",
+            Preferences.Key.translationLanguage.rawValue: "xx",
             Preferences.Key.explanationLanguage.rawValue: "auto"
         ])
         let preferences = Preferences(store: store)

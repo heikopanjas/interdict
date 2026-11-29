@@ -44,6 +44,8 @@ internal struct HintFormatter {
         }
     }
 
+    /// The hint text. Nothing selected is a normal situation, whether Interdict found no selection or could not copy one, so it
+    /// gets no text: the empty window already asks for input.
     private static func message(for hint: LookupHint) -> String? {
         switch hint {
             case .manualEntry:
@@ -59,7 +61,7 @@ internal struct HintFormatter {
                         "This app does not share its selection with Interdict. Type or paste it and press Return, or let Interdict copy selections."
                 )
             case .copyFailed:
-                return String(localized: "Interdict could neither read nor copy the selection in this app. Type or paste it and press Return.")
+                return nil
             case .emptyInput:
                 return String(localized: "Type a word or phrase first.")
         }

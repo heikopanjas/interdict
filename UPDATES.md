@@ -4,6 +4,40 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.18.2, clipboard fallback off by default 02:10)
+
+- the clipboard fallback is off by default, like reading selections and the copy fallback; a fresh install opens the empty manual entry when the shortcut is pressed, and every source of text is opt-in
+- installs that never changed the setting read it as off after updating
+- version bump: 0.18.1 to 0.18.2 (PATCH - default changed)
+
+### 2026-11-29 (v0.18.1, clipboard setting wording 02:05)
+
+- the clipboard checkbox reads "look up the clipboard text when no selected text is available" instead of "look up the clipboard when no selection can be read", which no longer fit once reading selections became optional: with reading off, nothing is read, yet the clipboard still stands in
+- version bump: 0.18.0 to 0.18.1 (PATCH - wording)
+
+### 2026-11-29 (v0.18.0, reading selections is optional 01:55)
+
+- new setting "read the selected text in the active app" in the general tab, directly above "copy the selection when an app hides it"; off by default
+- with reading off, the shortcut reads no selection through accessibility and presses no command c; only the clipboard fallback, if on, supplies text, otherwise the empty manual entry opens
+- the copy checkbox is disabled while reading is off, since copying is a way of reading the selection
+- existing installs read the new preference as off, so reading must be turned on again after updating
+- version bump: 0.17.1 to 0.18.0 (MINOR - new setting)
+
+### 2026-11-29 (v0.17.1, no hint when nothing could be copied 01:40)
+
+- removed the hint "interdict could neither read nor copy the selection in this app"; with the copy fallback on it appeared whenever the active app simply had nothing selected, which unsettled users
+- a failed copy now opens the empty manual entry, like a missing selection; the hints for missing accessibility access and apps that hide their selection stay, since they offer an action
+- version bump: 0.17.0 to 0.17.1 (PATCH - wording removed)
+
+### 2026-11-29 (v0.17.0, sixteen languages 01:30)
+
+- added spanish, french, italian, portuguese, dutch, polish, swedish, russian, ukrainian, turkish, chinese (simplified and traditional), japanese, and korean to german and english; menus list them by english name
+- each language's raw value is its bcp 47 code (zh-hans, zh-hant, ...), sent to the model and set as the text's language attribute; stored german and english choices keep working
+- SourceLanguage is now automatic or specific(Language), so the source list follows the language list
+- TextKind counts words with the system's word segmentation and the input field shortens text after whole words found the same way, so chinese and japanese, written without spaces, are classified and shortened correctly; text without words is cut between characters
+- right-to-left languages such as arabic and hebrew are left out until the results layout is checked for them
+- version bump: 0.16.3 to 0.17.0 (MINOR - new languages)
+
 ### 2026-11-29 (v0.16.3, any language and swap 01:10)
 
 - the automatic source language is named "any language", in the title bar selector and in settings

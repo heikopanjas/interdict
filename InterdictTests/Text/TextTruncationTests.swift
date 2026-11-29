@@ -40,6 +40,23 @@ struct TextTruncationTests {
         #expect(TextTruncation.truncated(word + " end", font: self.font, width: 120, lines: 1) == word + "…")
     }
 
+    @Test func textWithoutSpacesIsCutBetweenWords() {
+        let chinese = String(repeating: "我们明天早上一起去公园散步然后在湖边的咖啡馆喝咖啡聊天。", count: 8)
+        let shortened = TextTruncation.truncated(chinese, font: self.font, width: 200, lines: 2)
+        #expect(shortened.hasSuffix("…") == true)
+        #expect(chinese.hasPrefix(String(shortened.dropLast())) == true)
+        #expect(shortened.count < chinese.count)
+        #expect(self.height(shortened, width: 200) <= 2 * TextTruncation.lineHeight(of: self.font) + 1)
+    }
+
+    @Test func textWithoutWordsIsCutBetweenCharacters() {
+        let symbols = String(repeating: "★ ", count: 200)
+        let shortened = TextTruncation.truncated(symbols, font: self.font, width: 120, lines: 1)
+        #expect(shortened.hasSuffix("…") == true)
+        #expect(shortened.count < symbols.count)
+        #expect(self.height(shortened, width: 120) <= TextTruncation.lineHeight(of: self.font) + 1)
+    }
+
     @Test func lineHeightMatchesOneLine() {
         #expect(TextTruncation.lineHeight(of: self.font) == self.height("yield", width: 400))
     }

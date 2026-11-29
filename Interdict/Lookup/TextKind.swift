@@ -13,7 +13,15 @@ internal enum TextKind: String, Sendable {
             self = .passage
             return
         }
-        let words = text.split(whereSeparator: \.isWhitespace).count
-        self = (words > Self.maximumTermWords) ? .passage : .term
+        self = (Self.wordCount(of: text) > Self.maximumTermWords) ? .passage : .term
+    }
+
+    /// Words as the system's word segmentation finds them, so Chinese and Japanese, written without spaces, count words too.
+    internal static func wordCount(of text: String) -> Int {
+        var count = 0
+        text.enumerateSubstrings(in: text.startIndex..., options: [.byWords, .substringNotRequired]) { _, _, _, _ in
+            count += 1
+        }
+        return count
     }
 }

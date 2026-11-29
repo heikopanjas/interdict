@@ -12,7 +12,9 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
     internal let accessibilityStatusLabel = NSTextField(labelWithString: "")
     internal let accessibilityButton = NSButton(title: String(localized: "Open Accessibility Settings"), target: nil, action: nil)
     internal let clipboardCheckbox = NSButton(
-        checkboxWithTitle: String(localized: "Look up the clipboard when no selection can be read"), target: nil, action: nil)
+        checkboxWithTitle: String(localized: "Look up the clipboard text when no selected text is available"), target: nil, action: nil)
+    internal let readSelectionCheckbox = NSButton(
+        checkboxWithTitle: String(localized: "Read the selected text in the active app"), target: nil, action: nil)
     internal let copySelectionCheckbox = NSButton(
         checkboxWithTitle: String(localized: "Copy the selection when an app hides it"), target: nil, action: nil)
     internal let quitButton = NSButton(title: String(localized: "Quit Interdict"), target: nil, action: nil)
@@ -58,6 +60,8 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
         self.loginItemsButton.action = #selector(self.openLoginItemsSettings(_:))
         self.clipboardCheckbox.target = self
         self.clipboardCheckbox.action = #selector(self.clipboardToggled(_:))
+        self.readSelectionCheckbox.target = self
+        self.readSelectionCheckbox.action = #selector(self.readSelectionToggled(_:))
         self.copySelectionCheckbox.target = self
         self.copySelectionCheckbox.action = #selector(self.copySelectionToggled(_:))
         self.accessibilityButton.target = self
@@ -80,12 +84,13 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
             [NSGridCell.emptyContentView, self.loginItemsButton],
             [SettingsLayout.label(String(localized: "Selection:")), self.accessibilityStatusLabel],
             [NSGridCell.emptyContentView, self.accessibilityButton],
+            [NSGridCell.emptyContentView, self.readSelectionCheckbox],
             [NSGridCell.emptyContentView, self.copySelectionCheckbox],
             [NSGridCell.emptyContentView, copySelectionNote],
             [NSGridCell.emptyContentView, self.clipboardCheckbox],
             [NSGridCell.emptyContentView, self.quitButton]
         ])
-        for groupStart in [1, 2, 5, 10] {
+        for groupStart in [1, 2, 5, 11] {
             SettingsLayout.startGroup(at: groupStart, in: grid)
         }
         self.grid = grid
@@ -109,7 +114,11 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
             (isTrusted == true)
             ? String(localized: "Allowed to read selected text") : String(localized: "Not allowed. Interdict cannot read selected text.")
         self.setRow(of: self.accessibilityButton, hidden: isTrusted)
+        let readsSelection = self.preferences.readsSelectedText
+        self.readSelectionCheckbox.state = (readsSelection == true) ? .on : .off
+        // Copying is a way of reading the selection, so it applies only while reading is on.
         self.copySelectionCheckbox.state = (self.preferences.copiesSelectionAsFallback == true) ? .on : .off
+        self.copySelectionCheckbox.isEnabled = readsSelection
         self.clipboardCheckbox.state = (self.preferences.usesClipboardAsFallback == true) ? .on : .off
     }
 
@@ -130,6 +139,11 @@ internal final class GeneralSettingsViewController: NSViewController, SettingsPa
 
     @objc internal func openLoginItemsSettings(_ sender: Any?) -> Void {
         self.loginItem.openLoginItemsSettings()
+    }
+
+    @objc internal func readSelectionToggled(_ sender: NSButton) -> Void {
+        self.preferences.readsSelectedText = sender.state == .on
+        self.refresh()
     }
 
     @objc internal func copySelectionToggled(_ sender: NSButton) -> Void {

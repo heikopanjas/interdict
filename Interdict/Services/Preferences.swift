@@ -10,6 +10,7 @@ internal final class Preferences {
         case sourceLanguage
         case translationLanguage
         case explanationLanguage
+        case readsSelectedText
         case copiesSelectionAsFallback
         case usesClipboardAsFallback
     }
@@ -29,6 +30,16 @@ internal final class Preferences {
         }
     }
 
+    /// Whether the shortcut reads the selected text of the active app through Accessibility. Off unless the user turns it on.
+    internal var readsSelectedText: Bool {
+        get {
+            return (self.store.object(forKey: Key.readsSelectedText.rawValue) as? Bool) ?? false
+        }
+        set {
+            self.store.set(newValue, forKey: Key.readsSelectedText.rawValue)
+        }
+    }
+
     /// Whether Interdict may press ⌘C in apps that do not share their selection. Off unless the user turns it on.
     internal var copiesSelectionAsFallback: Bool {
         get {
@@ -39,10 +50,11 @@ internal final class Preferences {
         }
     }
 
-    /// Whether Interdict looks up the clipboard text when it cannot determine a selection. On unless the user turns it off.
+    /// Whether Interdict looks up the clipboard text when no selected text is available: while reading selections is off, or when
+    /// none was found. Off unless the user turns it on.
     internal var usesClipboardAsFallback: Bool {
         get {
-            return (self.store.object(forKey: Key.usesClipboardAsFallback.rawValue) as? Bool) ?? true
+            return (self.store.object(forKey: Key.usesClipboardAsFallback.rawValue) as? Bool) ?? false
         }
         set {
             self.store.set(newValue, forKey: Key.usesClipboardAsFallback.rawValue)

@@ -67,10 +67,8 @@ internal final class LanguageSelector: NSObject {
     /// Swaps the source and translation languages, so "GERMAN → ENGLISH" becomes "ENGLISH → GERMAN".
     @objc internal func swapLanguages(_ sender: Any?) -> Void {
         if let source = self.preferences.sourceLanguage.language {
-            if let newSource = SourceLanguage(rawValue: self.preferences.translationLanguage.rawValue) {
-                self.preferences.sourceLanguage = newSource
-                self.preferences.translationLanguage = source
-            }
+            self.preferences.sourceLanguage = .specific(self.preferences.translationLanguage)
+            self.preferences.translationLanguage = source
         }
         self.refresh()
         self.onChange()

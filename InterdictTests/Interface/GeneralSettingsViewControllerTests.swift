@@ -99,6 +99,25 @@ struct GeneralSettingsViewControllerTests {
         #expect(self.test.urlOpener.openedURLs == [AccessibilityAccess.settingsURL].compactMap { $0 })
     }
 
+    @Test func readingSelectionsIsOffUntilTurnedOnAndEnablesCopying() {
+        let controller = self.makeController()
+        #expect(controller.readSelectionCheckbox.state == .off)
+        #expect(controller.copySelectionCheckbox.isEnabled == false)
+        controller.readSelectionCheckbox.state = .on
+        controller.readSelectionToggled(controller.readSelectionCheckbox)
+        #expect(self.test.preferences.readsSelectedText == true)
+        #expect(controller.readSelectionCheckbox.state == .on)
+        #expect(controller.copySelectionCheckbox.isEnabled == true)
+    }
+
+    @Test func readCheckboxSitsAboveTheCopyCheckbox() throws {
+        let controller = self.makeController()
+        let grid = try #require(controller.view.subviews(of: NSGridView.self).first)
+        let readRow = try #require(grid.cell(for: controller.readSelectionCheckbox)?.row)
+        let copyRow = try #require(grid.cell(for: controller.copySelectionCheckbox)?.row)
+        #expect(grid.index(of: readRow) + 1 == grid.index(of: copyRow))
+    }
+
     @Test func copyFallbackIsOffUntilTurnedOn() {
         let controller = self.makeController()
         #expect(controller.copySelectionCheckbox.state == .off)
@@ -108,13 +127,13 @@ struct GeneralSettingsViewControllerTests {
         #expect(controller.copySelectionCheckbox.state == .on)
     }
 
-    @Test func clipboardFallbackIsOnUntilTurnedOff() {
+    @Test func clipboardFallbackIsOffUntilTurnedOn() {
         let controller = self.makeController()
-        #expect(controller.clipboardCheckbox.state == .on)
-        controller.clipboardCheckbox.state = .off
-        controller.clipboardToggled(controller.clipboardCheckbox)
-        #expect(self.test.preferences.usesClipboardAsFallback == false)
         #expect(controller.clipboardCheckbox.state == .off)
+        controller.clipboardCheckbox.state = .on
+        controller.clipboardToggled(controller.clipboardCheckbox)
+        #expect(self.test.preferences.usesClipboardAsFallback == true)
+        #expect(controller.clipboardCheckbox.state == .on)
     }
 
     @Test func quitButtonQuitsTheApp() {

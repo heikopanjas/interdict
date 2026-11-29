@@ -35,10 +35,10 @@ struct LanguageSelectorTests {
             #expect(popUp.isBordered == false)
             #expect((popUp.cell as? NSPopUpButtonCell)?.arrowPosition == NSPopUpButton.ArrowPosition.noArrow)
         }
-        #expect(selector.sourcePopUp.itemArray.dropFirst().map(\.title) == ["Any Language", "German", "English"])
-        #expect(selector.sourcePopUp.itemArray.dropFirst().map(\.state) == [.on, .off, .off])
-        #expect(selector.translationPopUp.itemArray.dropFirst().map(\.title) == ["German", "English"])
-        #expect(selector.translationPopUp.itemArray.dropFirst().map(\.state) == [.on, .off])
+        #expect(selector.sourcePopUp.itemArray.dropFirst().map(\.title) == SourceLanguage.allCases.map(\.displayName))
+        #expect(selector.sourcePopUp.itemArray.dropFirst().filter { $0.state == .on }.map(\.title) == ["Any Language"])
+        #expect(selector.translationPopUp.itemArray.dropFirst().map(\.title) == Language.allCases.map(\.displayName))
+        #expect(selector.translationPopUp.itemArray.dropFirst().filter { $0.state == .on }.map(\.title) == ["German"])
         #expect(selector.sourcePopUp.accessibilityLabel() == "Source Language")
         #expect(selector.translationPopUp.accessibilityLabel() == "Translate Into")
     }
@@ -47,14 +47,14 @@ struct LanguageSelectorTests {
         let selector = self.makeSelector()
         var changes = 0
         selector.onChange = { changes += 1 }
-        selector.sourcePopUp.selectItem(at: 3)
+        selector.sourcePopUp.selectItem(withTitle: "English")
         selector.sourceLanguageChosen(selector.sourcePopUp)
-        selector.translationPopUp.selectItem(at: 2)
+        selector.translationPopUp.selectItem(withTitle: "Japanese")
         selector.translationLanguageChosen(selector.translationPopUp)
         #expect(self.test.preferences.sourceLanguage == .english)
-        #expect(self.test.preferences.translationLanguage == .english)
+        #expect(self.test.preferences.translationLanguage == .japanese)
         #expect(selector.sourcePopUp.itemArray.first?.attributedTitle?.string == "ENGLISH")
-        #expect(selector.translationPopUp.itemArray.dropFirst().map(\.state) == [.off, .on])
+        #expect(selector.translationPopUp.itemArray.dropFirst().filter { $0.state == .on }.map(\.title) == ["Japanese"])
         #expect(changes == 2)
     }
 
@@ -104,7 +104,7 @@ struct LanguageSelectorTests {
         #expect(controller.window.titlebarAccessoryViewControllers.contains(controller.titlebarAccessory) == true)
         // "ANY LANGUAGE" is wider than "GERMAN", so the accessory shrinks with the choice.
         let wide = controller.titlebarAccessory.view.frame.width
-        controller.languageSelector.sourcePopUp.selectItem(at: 2)
+        controller.languageSelector.sourcePopUp.selectItem(withTitle: "German")
         controller.languageSelector.sourceLanguageChosen(controller.languageSelector.sourcePopUp)
         #expect(controller.titlebarAccessory.view.frame.width < wide)
     }
@@ -116,7 +116,7 @@ struct LanguageSelectorTests {
         #expect(controller.showsResults == true)
         #expect(controller.coordinator.state?.request.translationLanguage == .german)
         let selector = controller.languageSelector
-        selector.translationPopUp.selectItem(at: 2)
+        selector.translationPopUp.selectItem(withTitle: "English")
         selector.translationLanguageChosen(selector.translationPopUp)
         #expect(controller.coordinator.state?.request.translationLanguage == .english)
         #expect(controller.coordinator.state?.request.explanationLanguage == .german)
@@ -129,7 +129,7 @@ struct LanguageSelectorTests {
         controller.showManualEntry(.manualEntry)
         controller.termView.setText("yield")
         let selector = controller.languageSelector
-        selector.translationPopUp.selectItem(at: 2)
+        selector.translationPopUp.selectItem(withTitle: "English")
         selector.translationLanguageChosen(selector.translationPopUp)
         #expect(controller.showsResults == false)
         #expect(controller.coordinator.state == nil)
