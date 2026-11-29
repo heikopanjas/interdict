@@ -73,7 +73,7 @@ build.sh                         build, test, release, notarize
 exportOptions.plist              Developer ID export, single source of the team ID
 scripts/
   coverage-gate.sh               fails below 100% line coverage of Interdict.app
-  make-placeholder-icon.swift    renders the placeholder AppIcon PNGs
+  make-icon.swift               renders the AppIcon PNGs
 .github/workflows/
   build.yml                      develop and feature/** builds and prereleases
   release.yml                    main: notarized release
@@ -264,7 +264,7 @@ Goal: an empty app that generates, builds, tests, lints, and passes the coverage
 
 ### Step 0.2: Resources
 
-- Create `scripts/make-placeholder-icon.swift`. It renders a rounded square in the system accent color with a white serif "I" at every macOS AppIcon size (16, 32, 128, 256, and 512 pt at 1x and 2x) and writes the PNGs and `Contents.json` into `Interdict/Resources/Assets.xcassets/AppIcon.appiconset/`. Run it once and commit the output. Replacing the icon later means replacing these PNGs.
+- Create `scripts/make-icon.swift`. It renders a rounded square in the system accent color with a white serif "I" at every macOS AppIcon size (16, 32, 128, 256, and 512 pt at 1x and 2x) and writes the PNGs and `Contents.json` into `Interdict/Resources/Assets.xcassets/AppIcon.appiconset/`. Run it once and commit the output. Replacing the icon later means replacing these PNGs. The placeholder has since been replaced by the eggshell artwork that AGENTS.md describes.
 - Create `Interdict/Resources/Localizable.xcstrings` with English as the source language.
 - Done when `xcrun assetutil --info` on the built app's `Contents/Resources/Assets.car` lists the `AppIcon` images.
 

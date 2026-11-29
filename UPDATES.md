@@ -4,6 +4,14 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-11-29 (v0.18.3, app icon 02:25)
+
+- the app icon is an eggshell white (#f0ead6) rounded square with a soft shadow and a near-black calligraphic capital i
+- compared apple chancery, zapfino, snell roundhand, and savoye let: zapfino's i reads as a slash and snell roundhand's as a t, savoye's thin strokes fade at 16 and 32 pixels, so apple chancery was chosen for its legibility at every size
+- scripts/make-placeholder-icon.swift became scripts/make-icon.swift; it takes an optional postscript font name and places the letter by its outline, since calligraphic letters have uneven side bearings
+- the icon uses a font bundled with macOS; before public distribution, check its license or redraw the letter
+- version bump: 0.18.2 to 0.18.3 (PATCH - artwork)
+
 ### 2026-11-29 (v0.18.2, clipboard fallback off by default 02:10)
 
 - the clipboard fallback is off by default, like reading selections and the copy fallback; a fresh install opens the empty manual entry when the shortcut is pressed, and every source of text is opt-in

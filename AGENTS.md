@@ -133,7 +133,7 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 - Never touch `NSTextView.layoutManager`, `NSTextContainer.layoutManager`, or any other TextKit 1 API. One access silently switches that view to TextKit 1 for good. Tests observe `NSTextView.willSwitchToNSLayoutManagerNotification` and fail if it fires
 - Build styled text as `NSAttributedString` in pure, AppKit-light formatter types behind protocols, so tests can check fonts, paragraph styles, and attributes without rendering. Keep typographic values (fonts, sizes, spacing, indents) in one style definition instead of scattering them through views
 - Write every user-facing string with `String(localized:)` and keep it in `Localizable.xcstrings`. The development region is English. Adding a language means adding translations to the catalog, with no code changes. Never build UI text by concatenating localized fragments
-- The app icon is a placeholder `AppIcon` set in the app's asset catalog until real artwork exists
+- The app icon is an eggshell white (#F0EAD6) rounded square with a black calligraphic capital I in Apple Chancery, placed by the letter's outline. `scripts/make-icon.swift` renders every `AppIcon` size into the asset catalog; change the artwork there and rerun it, never edit the PNGs by hand
 - `.gitignore` excludes `.build/`, the generated `Interdict.xcodeproj/`, `.DS_Store`, and `.claude/settings.local.json`
 - Build the UI with AppKit. Interdict is a Dock app without a menu bar status item. Use the standard app menu (**New Lookup**, **Settings…**, **Quit Interdict**) and offer **Settings…** in the lookup window
 - Keep AppKit controllers, selection capture, lookup coordination, and provider adapters in separate components
