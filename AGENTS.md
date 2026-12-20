@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-20
 
 <!-- {preamble} -->
 
@@ -147,6 +147,7 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 - Favor protocol-oriented design. Every dependency that touches the system, the network, storage, or another component is a protocol, injected through the initializer. Follow the protocol rules in the `swift-coding-conventions` skill
 - Reach system singletons (`URLSession.shared`, `UserDefaults.standard`, `SMAppService.mainApp`, `NSWorkspace.shared`, `NSPasteboard.general`, Keychain, and Accessibility calls) only inside thin adapters that conform to these protocols. All other code depends on the protocols
 - Test doubles (mocks, stubs, and spies) live in the test target and conform to the same protocols. Production code contains no test-only branches or flags
+- The explanation language is an `ExplanationLanguage`: `.sameAsTranslation` (stored as "translation", shown as Same as Translation, the default) or `.specific(Language)`. `LookupRequest.snapshot` resolves it against the translation language, so requests, providers, and formatters only ever see a concrete `Language`
 - The coordinator snapshots the input and the `ModelChoice` (provider plus model ID) for its text kind at the start of a lookup, and runs one `LookupJob` that asks for both tasks
 - Model providers share one `APIProvider` that reads the key, picks the model, sends, and parses. Each vendor implements `ModelAPI` (requests, response envelope, error mapping, model list). Prompt, lookup message, answer schema, and answer parsing live in `Providers/Shared` and are the same for every vendor
 - A new lookup cancels the previous one. Check that a result belongs to the active lookup before updating the UI

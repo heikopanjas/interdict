@@ -11,8 +11,9 @@ internal struct LookupRequest: Equatable, Sendable {
     @MainActor
     internal static func snapshot(of input: LookupInput, preferences: Preferences) -> LookupRequest {
         let model = (TextKind(classifying: input.text) == .passage) ? preferences.passageModel : preferences.termModel
+        let translationLanguage = preferences.translationLanguage
         return LookupRequest(
-            input: input, sourceLanguage: preferences.sourceLanguage, translationLanguage: preferences.translationLanguage,
-            explanationLanguage: preferences.explanationLanguage, model: model)
+            input: input, sourceLanguage: preferences.sourceLanguage, translationLanguage: translationLanguage,
+            explanationLanguage: preferences.explanationLanguage.resolved(translationLanguage: translationLanguage), model: model)
     }
 }

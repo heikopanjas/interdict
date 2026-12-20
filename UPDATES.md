@@ -4,6 +4,14 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-20 (v0.22.0, explain in same as translation)
+
+- the explain in setting gets a first entry, same as translation, which explains in whatever language the lookup translates into, including a translation language changed in the lookup window's title bar
+- same as translation is the new default; installs that never changed the setting see no difference, since both defaults were german, and an explicitly saved language stays as it is
+- a new explanationlanguage type mirrors sourcelanguage, stored as translation or a language code; the lookup request resolves it to a concrete language at snapshot time, so prompts, providers, and result formatting are unchanged
+- rationale: a user who switches the translation language often had to change the explanation language by hand as well
+- version bump: 0.21.0 to 0.22.0 (MINOR - new setting value)
+
 ### 2026-11-29 (v0.21.0, sparkle updates and about tab 13:13)
 
 - automatic updates with sparkle 2.10.1, pinned with exactversion; the feed is https://heikopanjas.github.io/interdict/appcast.xml, signed with a new eddsa key pair for interdict (keychain account com.panjas.interdict), and info.plist requires a signed feed and verified archives

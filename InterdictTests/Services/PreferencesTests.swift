@@ -12,7 +12,7 @@ struct PreferencesTests {
         #expect(preferences.passageModel == .standard)
         #expect(preferences.sourceLanguage == .automatic)
         #expect(preferences.translationLanguage == .german)
-        #expect(preferences.explanationLanguage == .german)
+        #expect(preferences.explanationLanguage == .sameAsTranslation)
         #expect(preferences.typographySettings == .standard)
         #expect(preferences.readsSelectedText == false)
         #expect(preferences.copiesSelectionAsFallback == false)
@@ -64,7 +64,7 @@ struct PreferencesTests {
         #expect(preferences.passageModel == .standard)
         #expect(preferences.sourceLanguage == .automatic)
         #expect(preferences.translationLanguage == .german)
-        #expect(preferences.explanationLanguage == .german)
+        #expect(preferences.explanationLanguage == .sameAsTranslation)
     }
 
     @Test func storedDictionaryChoiceFallsBackToTheStandardModel() {

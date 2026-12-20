@@ -110,6 +110,7 @@ struct LanguageSelectorTests {
     }
 
     @Test func changingALanguageLooksShownResultsUpAgain() async {
+        self.test.preferences.explanationLanguage = .german
         let controller = self.test.makeLookupWindow()
         defer { controller.window.close() }
         await controller.lookUp("yield")?.value
@@ -121,6 +122,18 @@ struct LanguageSelectorTests {
         #expect(controller.coordinator.state?.request.translationLanguage == .english)
         #expect(controller.coordinator.state?.request.explanationLanguage == .german)
         #expect(controller.coordinator.state?.request.input.text == "yield")
+    }
+
+    @Test func explanationsFollowTheChosenTranslationLanguage() async {
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        await controller.lookUp("yield")?.value
+        #expect(controller.coordinator.state?.request.explanationLanguage == .german)
+        let selector = controller.languageSelector
+        selector.translationPopUp.selectItem(withTitle: "English")
+        selector.translationLanguageChosen(selector.translationPopUp)
+        #expect(controller.coordinator.state?.request.explanationLanguage == .english)
+        #expect(self.test.preferences.explanationLanguage == .sameAsTranslation)
     }
 
     @Test func changingALanguageDuringManualEntryLooksNothingUp() {
