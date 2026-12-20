@@ -151,9 +151,9 @@ internal final class Preferences {
         }
     }
 
-    internal var explanationLanguage: Language {
+    internal var explanationLanguage: ExplanationLanguage {
         get {
-            return self.value(for: .explanationLanguage, fallback: .german)
+            return self.value(for: .explanationLanguage, fallback: .sameAsTranslation)
         }
         set {
             self.store.set(newValue.rawValue, forKey: Key.explanationLanguage.rawValue)

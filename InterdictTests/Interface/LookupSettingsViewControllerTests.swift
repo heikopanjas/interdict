@@ -53,7 +53,8 @@ struct LookupSettingsViewControllerTests {
         }
         #expect(controller.sourceLanguagePopUp.titleOfSelectedItem == "Any Language")
         #expect(controller.translationLanguagePopUp.titleOfSelectedItem == "German")
-        #expect(controller.explanationLanguagePopUp.titleOfSelectedItem == "German")
+        #expect(Self.titles(of: controller.explanationLanguagePopUp) == ExplanationLanguage.allCases.map(\.displayName))
+        #expect(controller.explanationLanguagePopUp.titleOfSelectedItem == "Same as Translation")
     }
 
     @Test func modelMenuListsOnlyTheChosenProvidersModels() async {
@@ -144,6 +145,10 @@ struct LookupSettingsViewControllerTests {
         #expect(self.test.preferences.sourceLanguage == .english)
         #expect(self.test.preferences.translationLanguage == .english)
         #expect(self.test.preferences.explanationLanguage == .english)
+        controller.explanationLanguagePopUp.selectItem(withTitle: "Same as Translation")
+        controller.explanationLanguageChanged(controller.explanationLanguagePopUp)
+        #expect(self.test.preferences.explanationLanguage == .sameAsTranslation)
+        #expect(controller.explanationLanguagePopUp.titleOfSelectedItem == "Same as Translation")
     }
 
     @Test func emptySelectionChangesNothing() {

@@ -35,7 +35,7 @@ internal final class LookupSettingsViewController: NSViewController, SettingsPan
     override internal func loadView() {
         Self.fill(self.sourceLanguagePopUp, with: SourceLanguage.allCases.map(\.displayName))
         Self.fill(self.translationLanguagePopUp, with: Language.allCases.map(\.displayName))
-        Self.fill(self.explanationLanguagePopUp, with: Language.allCases.map(\.displayName))
+        Self.fill(self.explanationLanguagePopUp, with: ExplanationLanguage.allCases.map(\.displayName))
         let actions: [(NSPopUpButton, Selector)] = [
             (self.sourceLanguagePopUp, #selector(self.sourceLanguageChanged(_:))),
             (self.translationLanguagePopUp, #selector(self.translationLanguageChanged(_:))),
@@ -94,7 +94,7 @@ internal final class LookupSettingsViewController: NSViewController, SettingsPan
         self.passagePicker.refresh()
         self.sourceLanguagePopUp.selectItem(at: Self.index(of: self.preferences.sourceLanguage, in: SourceLanguage.allCases))
         self.translationLanguagePopUp.selectItem(at: Self.index(of: self.preferences.translationLanguage, in: Language.allCases))
-        self.explanationLanguagePopUp.selectItem(at: Self.index(of: self.preferences.explanationLanguage, in: Language.allCases))
+        self.explanationLanguagePopUp.selectItem(at: Self.index(of: self.preferences.explanationLanguage, in: ExplanationLanguage.allCases))
     }
 
     @objc internal func sourceLanguageChanged(_ sender: NSPopUpButton) -> Void {
@@ -112,7 +112,7 @@ internal final class LookupSettingsViewController: NSViewController, SettingsPan
     }
 
     @objc internal func explanationLanguageChanged(_ sender: NSPopUpButton) -> Void {
-        if let language = Self.item(at: sender.indexOfSelectedItem, in: Language.allCases) {
+        if let language = Self.item(at: sender.indexOfSelectedItem, in: ExplanationLanguage.allCases) {
             self.preferences.explanationLanguage = language
         }
         self.refresh()
