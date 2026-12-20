@@ -23,4 +23,9 @@ struct SourceLanguageTests {
     func specificLanguage(source: SourceLanguage, expected: Language?) {
         #expect(source.language == expected)
     }
+
+    @Test(arguments: [(SourceLanguage.automatic, "Word or phrase"), (.german, "Wort oder Wendung"), (.specific(.japanese), "単語またはフレーズ")])
+    func placeholderIsInTheSourceLanguageOrEnglish(source: SourceLanguage, expected: String) {
+        #expect(source.wordOrPhrase == expected)
+    }
 }
