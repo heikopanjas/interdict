@@ -136,18 +136,27 @@ struct LanguageSelectorTests {
         #expect(self.test.preferences.explanationLanguage == .sameAsTranslation)
     }
 
-    @Test func placeholderFollowsTheTranslationLanguage() {
+    @Test func placeholderFollowsTheSourceLanguage() {
+        self.test.preferences.translationLanguage = .english
         let controller = self.test.makeLookupWindow()
         defer { controller.window.close() }
-        #expect(controller.termView.placeholderLabel.stringValue == "Wort oder Wendung")
-        let selector = controller.languageSelector
-        selector.translationPopUp.selectItem(withTitle: "English")
-        selector.translationLanguageChosen(selector.translationPopUp)
+        // Any Language shows English.
         #expect(controller.termView.placeholderLabel.stringValue == "Word or phrase")
-        // A change in Settings shows when the window opens.
-        self.test.preferences.translationLanguage = .japanese
-        controller.showManualEntry(.manualEntry)
+        let selector = controller.languageSelector
+        selector.sourcePopUp.selectItem(withTitle: "German")
+        selector.sourceLanguageChosen(selector.sourcePopUp)
+        #expect(controller.termView.placeholderLabel.stringValue == "Wort oder Wendung")
+        // The translation language plays no part.
+        selector.translationPopUp.selectItem(withTitle: "Japanese")
+        selector.translationLanguageChosen(selector.translationPopUp)
+        #expect(controller.termView.placeholderLabel.stringValue == "Wort oder Wendung")
+        // Swapping makes Japanese the source language.
+        selector.swapLanguages(selector.arrowButton)
         #expect(controller.termView.placeholderLabel.stringValue == "単語またはフレーズ")
+        // A change in Settings shows when the window opens.
+        self.test.preferences.sourceLanguage = .specific(.dutch)
+        controller.showManualEntry(.manualEntry)
+        #expect(controller.termView.placeholderLabel.stringValue == "Woord of zinsdeel")
         #expect(controller.termView.accessibilityLabel() == "Word or phrase")
     }
 

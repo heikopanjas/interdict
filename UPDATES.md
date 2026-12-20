@@ -4,6 +4,13 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-20 (v0.22.2, placeholder in the source language 14:35)
+
+- the input field's placeholder says word or phrase in the source language instead of the translation language, and in english while the source is any language
+- rationale: the placeholder describes what the user types, which is text in the source language
+- the rule lives in sourcelanguage.wordorphrase; the title bar selector, the swap arrow, and changes made in settings all update the placeholder
+- version bump: 0.22.1 to 0.22.2 (PATCH - small interface change)
+
 ### 2026-12-20 (v0.22.1, placeholder in the translation language)
 
 - the input field's placeholder says word or phrase in the translation language, such as wort oder wendung for german, and changes with the title bar selector and with changes made in settings

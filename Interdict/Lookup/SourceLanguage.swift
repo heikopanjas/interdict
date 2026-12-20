@@ -37,6 +37,11 @@ internal enum SourceLanguage: Hashable, Sendable, CaseIterable, RawRepresentable
         }
     }
 
+    /// The input field's placeholder: "Word or phrase" in the source language, or in English for any language.
+    internal var wordOrPhrase: String {
+        return (self.language ?? .english).wordOrPhrase
+    }
+
     /// The specific language, or `nil` for automatic detection.
     internal var language: Language? {
         switch self {

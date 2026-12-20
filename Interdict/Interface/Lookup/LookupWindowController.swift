@@ -42,7 +42,7 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
         self.resultsFormatter = ResultsFormatter(typography: typography)
         self.hintFormatter = HintFormatter(typography: typography)
         self.coordinator = LookupCoordinator(registry: registry)
-        self.termView = InputTextView.make(role: .input, placeholder: preferences.translationLanguage.wordOrPhrase, typography: typography)
+        self.termView = InputTextView.make(role: .input, placeholder: preferences.sourceLanguage.wordOrPhrase, typography: typography)
         self.resultsView = ResultsTextView.make()
         self.settingsButton = NSButton()
         self.languageSelector = LanguageSelector(preferences: preferences, typography: typography)
@@ -181,9 +181,9 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
         }
     }
 
-    /// The placeholder says "Word or phrase" in the translation language.
+    /// The placeholder says "Word or phrase" in the source language.
     private func showPlaceholder() -> Void {
-        self.termView.setPlaceholder(self.preferences.translationLanguage.wordOrPhrase)
+        self.termView.setPlaceholder(self.preferences.sourceLanguage.wordOrPhrase)
     }
 
     private func copy(_ part: SectionPart, ofSectionAt index: Int) -> Void {

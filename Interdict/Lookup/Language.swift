@@ -57,8 +57,8 @@ internal enum Language: String, CaseIterable, Sendable {
         }
     }
 
-    /// "Word or phrase" written in this language, the input field's placeholder. It follows the translation language rather than
-    /// the interface language, so it is not in the String Catalog.
+    /// "Word or phrase" written in this language, the input field's placeholder. It follows the source language rather than the
+    /// interface language, so it is not in the String Catalog.
     internal var wordOrPhrase: String {
         switch self {
             case .chineseSimplified:
