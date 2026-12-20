@@ -27,7 +27,6 @@ internal final class InputTextView: NSTextView {
         view.isHorizontallyResizable = false
         view.autoresizingMask = [.width]
         view.textContainer?.widthTracksTextView = true
-        view.setAccessibilityPlaceholderValue(placeholder)
         view.installPlaceholder(placeholder)
         view.apply(typography, role: role)
         return view
@@ -47,6 +46,12 @@ internal final class InputTextView: NSTextView {
         if self.fullText != nil {
             self.showShortenedText()
         }
+    }
+
+    /// Shows a new placeholder, such as the same words in another language.
+    internal func setPlaceholder(_ placeholder: String) -> Void {
+        self.placeholderLabel.stringValue = placeholder
+        self.setAccessibilityPlaceholderValue(placeholder)
     }
 
     /// Only plain text can be pasted or dropped in, whatever the pasteboard also offers.
@@ -144,7 +149,7 @@ internal final class InputTextView: NSTextView {
     }
 
     private func installPlaceholder(_ placeholder: String) -> Void {
-        self.placeholderLabel.stringValue = placeholder
+        self.setPlaceholder(placeholder)
         self.placeholderLabel.textColor = .placeholderTextColor
         self.placeholderLabel.translatesAutoresizingMaskIntoConstraints = false
         self.placeholderLabel.setAccessibilityElement(false)

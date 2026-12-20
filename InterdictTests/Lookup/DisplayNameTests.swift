@@ -18,6 +18,15 @@ struct DisplayNameTests {
             ])
     }
 
+    @Test func placeholdersAreWrittenInTheirLanguage() {
+        #expect(
+            Language.allCases.map(\.wordOrPhrase) == [
+                "单词或短语", "單字或片語", "Woord of zinsdeel", "Word or phrase", "Mot ou expression", "Wort oder Wendung",
+                "Parola o espressione", "単語またはフレーズ", "단어 또는 구문", "Słowo lub wyrażenie", "Palavra ou expressão",
+                "Слово или выражение", "Palabra o expresión", "Ord eller fras", "Kelime veya ifade", "Слово або вираз"
+            ])
+    }
+
     @Test func providersHaveNames() {
         #expect(ProviderID.allCases.map(\.displayName) == ["Claude", "OpenAI", "Mistral"])
     }

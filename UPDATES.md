@@ -4,6 +4,13 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-20 (v0.22.1, placeholder in the translation language)
+
+- the input field's placeholder says word or phrase in the translation language, such as wort oder wendung for german, and changes with the title bar selector and with changes made in settings
+- the sixteen placeholders are literals on language instead of string catalog entries, because the catalog follows the interface language, not the translation language
+- the field's accessibility label stays word or phrase in the interface language
+- version bump: 0.22.0 to 0.22.1 (PATCH - small interface change)
+
 ### 2026-12-20 (v0.22.0, explain in same as translation)
 
 - the explain in setting gets a first entry, same as translation, which explains in whatever language the lookup translates into, including a translation language changed in the lookup window's title bar
