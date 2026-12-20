@@ -42,7 +42,7 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
         self.resultsFormatter = ResultsFormatter(typography: typography)
         self.hintFormatter = HintFormatter(typography: typography)
         self.coordinator = LookupCoordinator(registry: registry)
-        self.termView = InputTextView.make(role: .input, placeholder: String(localized: "Word or phrase"), typography: typography)
+        self.termView = InputTextView.make(role: .input, placeholder: preferences.translationLanguage.wordOrPhrase, typography: typography)
         self.resultsView = ResultsTextView.make()
         self.settingsButton = NSButton()
         self.languageSelector = LanguageSelector(preferences: preferences, typography: typography)
@@ -135,6 +135,7 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
         }
         // Settings may have changed the languages while the window was hidden.
         self.languageSelector.refresh()
+        self.showPlaceholder()
         self.fitTitlebarAccessory()
         self.application.activate()
         self.window.makeKeyAndOrderFront(nil)
@@ -173,10 +174,16 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
 
     /// Fits the title bar to the new language names. Shown results are looked up again, so they follow the new languages.
     private func languagesChanged() -> Void {
+        self.showPlaceholder()
         self.fitTitlebarAccessory()
         if self.showsResults == true {
             self.submit()
         }
+    }
+
+    /// The placeholder says "Word or phrase" in the translation language.
+    private func showPlaceholder() -> Void {
+        self.termView.setPlaceholder(self.preferences.translationLanguage.wordOrPhrase)
     }
 
     private func copy(_ part: SectionPart, ofSectionAt index: Int) -> Void {

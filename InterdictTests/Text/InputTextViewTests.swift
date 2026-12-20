@@ -35,6 +35,13 @@ struct InputTextViewTests {
         #expect(view.placeholderLabel.isHidden == false)
     }
 
+    @Test func placeholderCanChange() {
+        let view = self.makeView()
+        view.setPlaceholder("Wort oder Wendung")
+        #expect(view.placeholderLabel.stringValue == "Wort oder Wendung")
+        #expect(view.accessibilityPlaceholderValue() == "Wort oder Wendung")
+    }
+
     @Test func typingHidesThePlaceholder() {
         let view = self.makeView()
         view.insertText("y", replacementRange: NSRange(location: NSNotFound, length: 0))

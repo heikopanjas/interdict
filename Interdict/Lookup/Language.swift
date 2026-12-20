@@ -56,4 +56,43 @@ internal enum Language: String, CaseIterable, Sendable {
                 return String(localized: "Ukrainian")
         }
     }
+
+    /// "Word or phrase" written in this language, the input field's placeholder. It follows the translation language rather than
+    /// the interface language, so it is not in the String Catalog.
+    internal var wordOrPhrase: String {
+        switch self {
+            case .chineseSimplified:
+                return "单词或短语"
+            case .chineseTraditional:
+                return "單字或片語"
+            case .dutch:
+                return "Woord of zinsdeel"
+            case .english:
+                return "Word or phrase"
+            case .french:
+                return "Mot ou expression"
+            case .german:
+                return "Wort oder Wendung"
+            case .italian:
+                return "Parola o espressione"
+            case .japanese:
+                return "単語またはフレーズ"
+            case .korean:
+                return "단어 또는 구문"
+            case .polish:
+                return "Słowo lub wyrażenie"
+            case .portuguese:
+                return "Palavra ou expressão"
+            case .russian:
+                return "Слово или выражение"
+            case .spanish:
+                return "Palabra o expresión"
+            case .swedish:
+                return "Ord eller fras"
+            case .turkish:
+                return "Kelime veya ifade"
+            case .ukrainian:
+                return "Слово або вираз"
+        }
+    }
 }

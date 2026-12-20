@@ -136,6 +136,21 @@ struct LanguageSelectorTests {
         #expect(self.test.preferences.explanationLanguage == .sameAsTranslation)
     }
 
+    @Test func placeholderFollowsTheTranslationLanguage() {
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        #expect(controller.termView.placeholderLabel.stringValue == "Wort oder Wendung")
+        let selector = controller.languageSelector
+        selector.translationPopUp.selectItem(withTitle: "English")
+        selector.translationLanguageChosen(selector.translationPopUp)
+        #expect(controller.termView.placeholderLabel.stringValue == "Word or phrase")
+        // A change in Settings shows when the window opens.
+        self.test.preferences.translationLanguage = .japanese
+        controller.showManualEntry(.manualEntry)
+        #expect(controller.termView.placeholderLabel.stringValue == "単語またはフレーズ")
+        #expect(controller.termView.accessibilityLabel() == "Word or phrase")
+    }
+
     @Test func changingALanguageDuringManualEntryLooksNothingUp() {
         let controller = self.test.makeLookupWindow()
         defer { controller.window.close() }
