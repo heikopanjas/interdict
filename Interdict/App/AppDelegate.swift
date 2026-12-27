@@ -98,7 +98,11 @@ internal final class AppDelegate: NSObject, NSApplicationDelegate, AppMenuAction
             source: self.environment.selection, copier: self.environment.copier, clipboard: self.environment.clipboard,
             preferences: self.environment.preferences)
         return Task { [weak self] in
+            let start = ContinuousClock.now
             let result = await capture.capture()
+            let elapsed = start.duration(to: ContinuousClock.now).milliseconds
+            DiagnosticLog.selection.notice(
+                "Capture finished: \(result.diagnosticName, privacy: .public) after \(elapsed, privacy: .public) ms")
             self?.show(result)
         }
     }

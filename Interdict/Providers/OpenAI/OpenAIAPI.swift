@@ -56,7 +56,7 @@ internal struct OpenAIAPI: ModelAPI {
             DiagnosticLog.providers.error("OpenAI response: not decodable, \(data.count, privacy: .public) bytes")
             throw LookupError.unusableResponse
         }
-        DiagnosticLog.providers.notice("OpenAI response: status \(response.status ?? "none", privacy: .public)")
+        DiagnosticLog.providers.notice("OpenAI response: \(response.diagnosticSummary, privacy: .public)")
         // Reasoning items come before the message, so the answer is in the message item, wherever it is.
         let contents = response.output.filter { $0.type == "message" }.flatMap { $0.content ?? [] }
         if contents.contains(where: { $0.refusal != nil }) == true {

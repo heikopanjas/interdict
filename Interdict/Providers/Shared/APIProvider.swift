@@ -23,8 +23,16 @@ internal struct APIProvider: LookupProvider, ModelListing {
         if model.isEmpty == true {
             throw LookupError.modelNotSelected
         }
-        let data = try await self.send(try self.api.lookupRequest(for: query, model: model, apiKey: apiKey))
-        return try self.api.outcome(from: data, query: query)
+        let request = try self.api.lookupRequest(for: query, model: model, apiKey: apiKey)
+        let start = ContinuousClock.now
+        // Failed and cancelled requests are timed too.
+        defer {
+            let elapsed = start.duration(to: ContinuousClock.now).milliseconds
+            DiagnosticLog.providers.notice(
+                "\(self.id.rawValue, privacy: .public) request: model \(model, privacy: .public), \(query.textKind.rawValue, privacy: .public), \(query.text.count, privacy: .public) characters, \(elapsed, privacy: .public) ms"
+            )
+        }
+        return try self.api.outcome(from: try await self.send(request), query: query)
     }
 
     internal func models() async throws(LookupError) -> [ModelInfo] {

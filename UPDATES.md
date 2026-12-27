@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-27 (v0.23.1, lookup timing)
+
+- the log records each lookup request's model, text kind, character count, and duration, the output and thinking tokens of claude and openai, and how long capturing the selection took
+- scripts/measure-lookups.sh times real lookups with the app's own request code: claude as in the app and without thinking, and openai as in the app and at the efforts low and none, alternating in one run
+- rationale: this is step 1 of making lookups faster; later changes are judged against measured times, and alternating variants in one run is more reliable than comparing runs hours apart
+- the app itself still sends the same requests; claude without thinking exists only in the script until its answers have been compared
+- missing token counts read as unknown and never fail a lookup
+- version bump: 0.23.0 to 0.23.1 (PATCH - diagnostics only)
+
 ### 2026-12-27 (v0.23.0, mistral removed)
 
 - mistral is no longer a provider: its adapter, key row, keychain configuration, and tests are gone, leaving claude and openai

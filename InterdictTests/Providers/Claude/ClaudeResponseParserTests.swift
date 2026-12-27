@@ -78,12 +78,17 @@ struct ClaudeResponseParserTests {
     }
 
     @Test func diagnosticSummaryNamesStopReasonAndTokensOnly() throws {
-        let withUsage = Data(#"{"content":[],"stop_reason":"end_turn","usage":{"output_tokens":321}}"#.utf8)
+        let withUsage = Data(
+            #"{"content":[],"stop_reason":"end_turn","usage":{"output_tokens":321,"output_tokens_details":{"thinking_tokens":200}}}"#.utf8)
         let without = Data(#"{"content":[]}"#.utf8)
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        #expect(try decoder.decode(ClaudeMessagesResponse.self, from: withUsage).diagnosticSummary == "stop reason end_turn, output tokens 321")
-        #expect(try decoder.decode(ClaudeMessagesResponse.self, from: without).diagnosticSummary == "stop reason none, output tokens unknown")
+        #expect(
+            try decoder.decode(ClaudeMessagesResponse.self, from: withUsage).diagnosticSummary
+                == "stop reason end_turn, output tokens 321, thinking tokens 200")
+        #expect(
+            try decoder.decode(ClaudeMessagesResponse.self, from: without).diagnosticSummary
+                == "stop reason none, output tokens unknown, thinking tokens unknown")
     }
 
     @Test func answerAtTheOutputLimitIsTooLong() {

@@ -5,24 +5,16 @@ internal struct ClaudeMessagesResponse: Decodable, Sendable {
         internal let text: String?
     }
 
-    internal struct Usage: Decodable, Sendable {
-        internal let outputTokens: Int
-    }
-
     internal let content: [ContentBlock]
     internal let stopReason: String?
-    internal let usage: Usage?
+    internal let usage: TokenUsage?
 
-    /// The stop reason and output token count, for diagnostics. It never contains the content.
+    /// The stop reason and token counts, for diagnostics. It never contains the content.
     internal var diagnosticSummary: String {
         var stopReason = "none"
         if let reason = self.stopReason {
             stopReason = reason
         }
-        var outputTokens = "unknown"
-        if let usage = self.usage {
-            outputTokens = String(usage.outputTokens)
-        }
-        return "stop reason \(stopReason), output tokens \(outputTokens)"
+        return "stop reason \(stopReason), \(TokenUsage.diagnosticSummary(of: self.usage))"
     }
 }

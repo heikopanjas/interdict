@@ -43,6 +43,19 @@ struct OpenAIAPITests {
             outcome == .senses([Sense(label: "finance", translation: "Rendite", explanation: "Der Ertrag einer Geldanlage.")], reliability: 90))
     }
 
+    @Test func diagnosticSummaryNamesStatusAndTokensOnly() throws {
+        let withUsage = Data(
+            #"{"status":"completed","output":[],"usage":{"output_tokens":90,"output_tokens_details":{"reasoning_tokens":64}}}"#.utf8)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        #expect(
+            try decoder.decode(OpenAIResponse.self, from: withUsage).diagnosticSummary
+                == "status completed, output tokens 90, thinking tokens 64")
+        #expect(
+            try decoder.decode(OpenAIResponse.self, from: Data(#"{"output":[]}"#.utf8)).diagnosticSummary
+                == "status none, output tokens unknown, thinking tokens unknown")
+    }
+
     @Test func refusalIsReported() {
         let data = APIFixtures.openAI(
             status: "completed", output: [APIFixtures.openAIMessage([["type": "refusal", "refusal": "No."]])])

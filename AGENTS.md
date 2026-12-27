@@ -188,6 +188,7 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - Never show or log more than the last four characters of the key. Reject Claude subscription tokens (`sk-ant-oat…`) before sending a request, because the Messages API refuses them
 - Never log API keys, selected text, context sentences, or raw provider responses
 - `DiagnosticLog.selection` (subsystem `com.panjas.interdict`, category `selection`) records the steps of selection capture: Accessibility error codes, the selected range length, the result kind, and the copy fallback's outcome. Entries carry codes and booleans only. Read them with `/usr/bin/log show --last 10m --predicate 'subsystem == "com.panjas.interdict"'`
+- `DiagnosticLog.providers` (category `providers`) records each lookup request: provider, model ID, text kind, character count, duration, stop reason or status, and output and thinking tokens (`TokenUsage`). The `selection` category also records how long capturing took before the request. Never add content to either
 - When no selection can be determined, the clipboard fallback (off by default) looks up the plain text already on the clipboard. It only reads, and it skips the case of missing Accessibility access
 - Safari ignores the synthetic ⌘C, so Safari selections reach Interdict through Accessibility or the clipboard fallback only
 - Synthetic ⌘C events carry the character "c" as well as the key code, because some apps, such as Ghostty, match shortcuts by character
@@ -216,6 +217,7 @@ Automated tests never need system permissions, network access, or an API key. Th
 - Integration tests: automated tests make no network calls and need no API key. Verify one live Claude call, the Dock modes, the login item, and selection capture in TextEdit by hand
 - Test coverage requirements: 100% line coverage of the Interdict app target, as reported by `xccov` from the test run's result bundle. The **Interdict** scheme gathers coverage for the app target (`gatherCoverageData` and `coverageTargets` in `project.yml`). Manual checks for acceptance cases come on top of the gate and never replace it
 - Testing framework: Swift Testing. Use XCTest only for UI automation or performance tests, which the spec does not require. Load the `swift-testing-pro` skill before writing tests
+- Speed: `Scripts/measure-lookups.sh` times real lookups with the app's own requests and compares variants in one run, such as Claude with and without thinking. It sends billed requests with the user's key, so only the user runs it. Judge a speed change by its numbers and by the answers it prints. A variant stays in the script until the user decides to adopt it in the app
 - Commands: `./build.sh` builds Debug, and `./build.sh --test` runs the tests ad-hoc signed, then `swift-format lint --strict` and `Scripts/coverage-gate.sh`. Both regenerate the project first. The spec's plain commands (`xcodegen generate`, then `xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform=macOS' build` and the same with `test`) must keep working too
 
 ### Documentation

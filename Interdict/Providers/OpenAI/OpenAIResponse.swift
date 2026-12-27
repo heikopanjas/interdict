@@ -18,4 +18,10 @@ internal struct OpenAIResponse: Decodable, Sendable {
     internal let status: String?
     internal let incompleteDetails: IncompleteDetails?
     internal let output: [OutputItem]
+    internal let usage: TokenUsage?
+
+    /// The status and token counts, for diagnostics. It never contains the content.
+    internal var diagnosticSummary: String {
+        return "status \(self.status ?? "none"), \(TokenUsage.diagnosticSummary(of: self.usage))"
+    }
 }
