@@ -79,6 +79,7 @@ With context, the model should choose the sense that fits the sentence and expla
 
 - Use Foundation and `URLSession` to call `POST https://api.anthropic.com/v1/messages`. Use `claude-haiku-5-5` initially and keep the model ID in one place.
 - Request structured JSON via `output_config.format`. A combined result can contain an ordered list of senses, with a translation and short explanation for each. Single-purpose requests ask only for the chosen task. Distinguish a valid no-match result from a transport or decoding failure.
+- The answer schema lists its fields in reading order, because models write them in that order: the result, the senses, then the reliability. A term's sense holds its label, translation, and definition, a passage's its label, summary, and translation.
 - Treat selected text and the context sentence as input data in the prompt. Use a self-contained request containing the text and language preferences.
 - Use the user's existing Claude Console API key. To draw on the user's Ultra credits, the key belongs to the Console organization already linked to the subscription.
 - Show actionable errors for a missing or rejected key, a usage limit, a transient network failure, or an unusable response. Key errors link to Settings. **Try Again** reruns the visible input.

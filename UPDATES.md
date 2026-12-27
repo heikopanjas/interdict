@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-27 (v0.24.1, answers in reading order)
+
+- the answer schema lists its fields in reading order: result, senses, reliability, and inside a term's sense the label, the translation, then the definition; a passage keeps label, summary, translation
+- rationale: models write an answer in the order of its schema, which was alphabetical, so a term's translation came last; this prepares streaming, where the translation can then show first
+- the model now rates its answer after writing it instead of before, so reliability scores may shift
+- jsonvalue writes objects itself, because jsonencoder guarantees no order; the rest of each request stays byte for byte the same
+- the changed schema has to be compiled once by each provider, so the first lookup after the update can take longer
+- version bump: 0.24.0 to 0.24.1 (PATCH - internal change)
+
 ### 2026-12-27 (v0.24.0, reasoning effort setting)
 
 - the lookup tab has a reasoning menu below the term model and below the passage model: recommended, with the level for the chosen model in brackets, or one of the levels the model accepts among none, low, medium, and high
