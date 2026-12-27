@@ -4,6 +4,13 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-27 (v0.22.3, capitalized docs and scripts folders)
+
+- docs/ became Docs/ and scripts/ became Scripts/, renamed with git mv through a temporary name, because the file system ignores case
+- build.sh, both workflows, AGENTS.md, the plan, and the script usage comments point to the new paths; older entries in this log keep the old ones
+- rationale: requested by the user; the names now match the capitalized Interdict and InterdictTests folders
+- version bump: 0.22.2 to 0.22.3 (PATCH - internal restructuring)
+
 ### 2026-12-20 (v0.22.2, placeholder in the source language 14:35)
 
 - the input field's placeholder says word or phrase in the source language instead of the translation language, and in english while the source is any language

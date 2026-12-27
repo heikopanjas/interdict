@@ -1,6 +1,6 @@
 # Interdict Implementation Plan
 
-This plan turns `docs/SPECIFICATION.md` into a sequence of steps that an agent can complete one after another without asking questions. `AGENTS.md` holds the project rules. This plan applies them and never overrides them. If the two disagree, `AGENTS.md` wins, and the step that caused the conflict records it in `UPDATES.md`.
+This plan turns `Docs/SPECIFICATION.md` into a sequence of steps that an agent can complete one after another without asking questions. `AGENTS.md` holds the project rules. This plan applies them and never overrides them. If the two disagree, `AGENTS.md` wins, and the step that caused the conflict records it in `UPDATES.md`.
 
 The spec's three implementation phases map onto this plan as follows:
 
@@ -71,7 +71,7 @@ project.yml                      XcodeGen spec, source of truth for the project
 VERSION                          semantic version, read by build.sh, CI, and project.yml
 build.sh                         build, test, release, notarize
 exportOptions.plist              Developer ID export, single source of the team ID
-scripts/
+Scripts/
   coverage-gate.sh               fails below 100% line coverage of Interdict.app
   make-icon.swift               renders the AppIcon PNGs
 .github/workflows/
@@ -264,7 +264,7 @@ Goal: an empty app that generates, builds, tests, lints, and passes the coverage
 
 ### Step 0.2: Resources
 
-- Create `scripts/make-icon.swift`. It renders a rounded square in the system accent color with a white serif "I" at every macOS AppIcon size (16, 32, 128, 256, and 512 pt at 1x and 2x) and writes the PNGs and `Contents.json` into `Interdict/Resources/Assets.xcassets/AppIcon.appiconset/`. Run it once and commit the output. Replacing the icon later means replacing these PNGs. The placeholder has since been replaced by the eggshell artwork that AGENTS.md describes.
+- Create `Scripts/make-icon.swift`. It renders a rounded square in the system accent color with a white serif "I" at every macOS AppIcon size (16, 32, 128, 256, and 512 pt at 1x and 2x) and writes the PNGs and `Contents.json` into `Interdict/Resources/Assets.xcassets/AppIcon.appiconset/`. Run it once and commit the output. Replacing the icon later means replacing these PNGs. The placeholder has since been replaced by the eggshell artwork that AGENTS.md describes.
 - Create `Interdict/Resources/Localizable.xcstrings` with English as the source language.
 - Done when `xcrun assetutil --info` on the built app's `Contents/Resources/Assets.car` lists the `AppIcon` images.
 
@@ -275,9 +275,9 @@ Goal: an empty app that generates, builds, tests, lints, and passes the coverage
   - Every signing mode checks that a profile named "Interdict macOS" for `8J2G689FCZ.com.panjas.interdict` is installed in `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`, reading each file with `security cms -D`. When none is, it fails and says to download the profile from the Apple Developer portal and install it there under its UUID.
   - Every `xcodebuild` call passes `-derivedDataPath .build` and an absolute `SYMROOT` of `$ROOT/.build/Products`. The explicit `SYMROOT` outranks the user's global Xcode build-location preference, as Token Torch documents. It must be absolute, because a relative one resolves inside each package checkout.
   - Default: Debug build, then check that `.build/Products/Debug/Interdict.app` exists.
-  - `--test`: delete `.build/TestResults.xcresult`, run `xcodebuild test` with `-destination 'platform=macOS,arch=arm64'`, `-resultBundlePath .build/TestResults.xcresult`, and the ad-hoc test signing settings from `AGENTS.md` (`CODE_SIGN_IDENTITY=-`, `CODE_SIGN_STYLE=Manual`, empty `DEVELOPMENT_TEAM`, `PROVISIONING_PROFILE_SPECIFIER`, and `CODE_SIGN_ENTITLEMENTS`, `ENABLE_HARDENED_RUNTIME=NO`), run `xcrun swift-format lint --strict --recursive Interdict InterdictTests`, then run `scripts/coverage-gate.sh .build/TestResults.xcresult`.
+  - `--test`: delete `.build/TestResults.xcresult`, run `xcodebuild test` with `-destination 'platform=macOS,arch=arm64'`, `-resultBundlePath .build/TestResults.xcresult`, and the ad-hoc test signing settings from `AGENTS.md` (`CODE_SIGN_IDENTITY=-`, `CODE_SIGN_STYLE=Manual`, empty `DEVELOPMENT_TEAM`, `PROVISIONING_PROFILE_SPECIFIER`, and `CODE_SIGN_ENTITLEMENTS`, `ENABLE_HARDENED_RUNTIME=NO`), run `xcrun swift-format lint --strict --recursive Interdict InterdictTests`, then run `Scripts/coverage-gate.sh .build/TestResults.xcresult`.
   - `--clean`, `--release`, and `--notarize` as in Token Torch, with `Panjas-Notarize` as the notarization profile.
-- Create `scripts/coverage-gate.sh`. It reads `xcrun xccov view --report --json` for the result bundle, finds the `Interdict.app` target, and fails unless covered lines equal executable lines. On failure it lists every file below 100% with its uncovered line count, using `xcrun xccov view --report --files-for-target Interdict.app`.
+- Create `Scripts/coverage-gate.sh`. It reads `xcrun xccov view --report --json` for the result bundle, finds the `Interdict.app` target, and fails unless covered lines equal executable lines. On failure it lists every file below 100% with its uncovered line count, using `xcrun xccov view --report --files-for-target Interdict.app`.
 - Create `exportOptions.plist` as in moap (`developer-id`, team `8J2G689FCZ`, manual signing, `Developer ID Application`, and `provisioningProfiles` mapping `com.panjas.interdict` to `Interdict macOS`).
 - Update the build commands in `AGENTS.md` to `./build.sh` and `./build.sh --test`.
 - Done when `./build.sh --test` passes and a test written on purpose to leave a line uncovered makes it fail. Remove that test again before finishing the step.
@@ -290,7 +290,7 @@ Goal: an empty app that generates, builds, tests, lints, and passes the coverage
   - The test step also passes empty `PROVISIONING_PROFILE_SPECIFIER` and `CODE_SIGN_ENTITLEMENTS`, in addition to Token Torch's ad-hoc settings.
   - The archive step keeps the project's signing settings (`Developer ID Application`, profile "Interdict macOS") and adds only the CI keychain and the build number.
   - Drop all Sparkle and GitHub Pages steps and the `pages` job. Version 0.21.0 added them back to `release.yml` with Sparkle itself.
-  - The test step adds `-resultBundlePath .build/TestResults.xcresult`, then runs the lint and `scripts/coverage-gate.sh`. A failing gate fails the workflow before archiving.
+  - The test step adds `-resultBundlePath .build/TestResults.xcresult`, then runs the lint and `Scripts/coverage-gate.sh`. A failing gate fails the workflow before archiving.
   - Names: `PROJECT: Interdict.xcodeproj`, `SCHEME: Interdict`, `APP_NAME: Interdict`, artifacts `interdict-build-<run>-<timestamp>` and `interdict-v<version>`.
   - `PACKAGE_RESOLVED` points into the generated project, which exists after `xcodegen generate` and package resolution.
 - Done when both files pass `actionlint`, if it is installed, or a YAML parse. Running them needs the GitHub repository and secrets, which phase 9 lists for the user.

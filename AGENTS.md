@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-27
 
 <!-- {preamble} -->
 
@@ -26,7 +26,7 @@ Key features:
 - The first launch opens Settings for the initial setup (`Preferences.hasLaunchedBefore`). Every later launch, at login or by hand, opens no window. A Dock click brings up the lookup window. Opening the running app again from Finder, Spotlight, or `open` opens Settings, where the user can also quit
 - Sixteen languages (Chinese (Simplified), Chinese (Traditional), Dutch, English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Swedish, Turkish, and Ukrainian), each a `Language` case whose raw value is its BCP 47 code, plus automatic source language detection (`SourceLanguage.automatic`, shown as Any Language). Word counts and input shortening use the system's word segmentation, so text without spaces, such as Chinese or Japanese, is measured in words too
 
-The full product requirements, acceptance cases, and implementation phases live in `docs/SPECIFICATION.md`. Read it before implementing a feature. The first release is for personal use.
+The full product requirements, acceptance cases, and implementation phases live in `Docs/SPECIFICATION.md`. Read it before implementing a feature. The first release is for personal use.
 
 ## Technology Stack
 
@@ -114,7 +114,7 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 
 ### Development Guidelines
 
-- Implement from `docs/IMPLEMENTATION_PLAN.md`, step by step, using its definition of done. Treat `docs/SPECIFICATION.md` as the requirements source. Work through its three implementation phases in order: project and shell, selection and Claude, then the second definition provider
+- Implement from `Docs/IMPLEMENTATION_PLAN.md`, step by step, using its definition of done. Treat `Docs/SPECIFICATION.md` as the requirements source. Work through its three implementation phases in order: project and shell, selection and Claude, then the second definition provider
 - Change targets, schemes, packages, and build settings in `project.yml` only. `Interdict.xcodeproj` is generated output and stays out of Git
 - All build output goes to `.build/` in the project root, never to `~/Library/Developer/Xcode/DerivedData`. `project.yml` sets this with an `options.postGenCommand` that writes a per-user `WorkspaceSettings.xcsettings` with `DerivedDataLocationStyle` set to `WorkspaceRelativePath` and `DerivedDataCustomLocation` set to `.build`. Xcode builds read that file. A shared `xcshareddata` copy does not work, because `xcodebuild` ignores it. `build.sh` and CI also pass `-derivedDataPath .build` and an absolute `SYMROOT` of `<repository>/.build/Products`, because the user's global Xcode build-location preference would otherwise move the products directory. A relative `SYMROOT` resolves inside each Swift package checkout and breaks the package resource bundles:
 
@@ -135,7 +135,7 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 - Build styled text as `NSAttributedString` in pure, AppKit-light formatter types behind protocols, so tests can check fonts, paragraph styles, and attributes without rendering. Keep typographic values (fonts, sizes, spacing, indents) in one style definition instead of scattering them through views
 - Write every user-facing string with `String(localized:)` and keep it in `Localizable.xcstrings`. The development region is English. Adding a language means adding translations to the catalog, with no code changes. Never build UI text by concatenating localized fragments
 - The one exception is the input field's placeholder, "Word or phrase" in the source language, or in English for Any Language (`SourceLanguage.wordOrPhrase`). `Language.wordOrPhrase` holds it as a literal for each language, because the catalog follows the interface language. The window shows it again whenever the source language may have changed. The field's accessibility label stays localized. A new `Language` case needs its own placeholder text
-- The app icon is an eggshell white (#F0EAD6) rounded square with a black calligraphic capital I in Apple Chancery, placed by the letter's outline. `scripts/make-icon.swift` renders every `AppIcon` size into the asset catalog; change the artwork there and rerun it, never edit the PNGs by hand
+- The app icon is an eggshell white (#F0EAD6) rounded square with a black calligraphic capital I in Apple Chancery, placed by the letter's outline. `Scripts/make-icon.swift` renders every `AppIcon` size into the asset catalog; change the artwork there and rerun it, never edit the PNGs by hand
 - `.gitignore` excludes `.build/`, the generated `Interdict.xcodeproj/`, `.DS_Store`, and `.claude/settings.local.json`
 - Build the UI with AppKit. Interdict is a Dock app without a menu bar status item. Use the standard app menu (**About Interdict**, **New Lookup**, **Settings…**, **Quit Interdict**) and offer **Settings…** in the lookup window
 - There is no About panel. **About Interdict** opens the About tab of Settings (`AboutSettingsViewController`, the last tab), which shows the app details from `AppInfo` and the update controls
@@ -210,19 +210,19 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 
 **Quality gate: 100% test coverage.** A feature, a phase, or the app is not done while the coverage of the Interdict app target is below 100%. A change that lowers coverage is incomplete, whatever else it achieves. Every implementation plan must say how each new type gets covered, including the thin system adapters.
 
-Automated tests never need system permissions, network access, or an API key. The acceptance table in `docs/SPECIFICATION.md` lists what each phase must pass in addition to the coverage gate.
+Automated tests never need system permissions, network access, or an API key. The acceptance table in `Docs/SPECIFICATION.md` lists what each phase must pass in addition to the coverage gate.
 
 - Unit tests: a unit-test bundle in the shared **Interdict** scheme, written with Swift Testing (`@Test`, `#expect`, `#require`). Use parameterized tests for routing and outcome matrices, and the `.serialized` trait for tests that touch process-wide state. Test routing, combined versus parallel requests, partial failures, no-match results, and late results from superseded lookups with test providers and substitute selection sources
 - Integration tests: automated tests make no network calls and need no API key. Verify one live Claude call, the Dock modes, the login item, and selection capture in TextEdit by hand
 - Test coverage requirements: 100% line coverage of the Interdict app target, as reported by `xccov` from the test run's result bundle. The **Interdict** scheme gathers coverage for the app target (`gatherCoverageData` and `coverageTargets` in `project.yml`). Manual checks for acceptance cases come on top of the gate and never replace it
 - Testing framework: Swift Testing. Use XCTest only for UI automation or performance tests, which the spec does not require. Load the `swift-testing-pro` skill before writing tests
-- Commands: `./build.sh` builds Debug, and `./build.sh --test` runs the tests ad-hoc signed, then `swift-format lint --strict` and `scripts/coverage-gate.sh`. Both regenerate the project first. The spec's plain commands (`xcodegen generate`, then `xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform=macOS' build` and the same with `test`) must keep working too
+- Commands: `./build.sh` builds Debug, and `./build.sh --test` runs the tests ad-hoc signed, then `swift-format lint --strict` and `Scripts/coverage-gate.sh`. Both regenerate the project first. The spec's plain commands (`xcodegen generate`, then `xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform=macOS' build` and the same with `test`) must keep working too
 
 ### Documentation
 
 - Code comments: `///` doc comments on types and members whose purpose is not obvious from the name. swift-format validates them. Comment the reason behind non-obvious code, not what it does
 - API documentation: no public API. Doc comments in the source are enough
-- Specification: update `docs/SPECIFICATION.md` when a requirement changes, and log the change in `UPDATES.md`
+- Specification: update `Docs/SPECIFICATION.md` when a requirement changes, and log the change in `UPDATES.md`
 - README updates: no README yet. Add one when the build and setup steps need explaining to someone else
 - Changelog: maintained in `UPDATES.md` (see the `recent-updates` skill)
 
@@ -238,7 +238,7 @@ Load the `swift-build-commands` skill when building or running the project.
 ## Commit Protocol
 
 - **NEVER commit automatically** — always wait for explicit user confirmation
-- Standing permission from the user: while executing `docs/IMPLEMENTATION_PLAN.md`, commit at the end of each completed phase, after `./build.sh --test` passes, using the `git-workflow` skill. Any other commit still needs confirmation
+- Standing permission from the user: while executing `Docs/IMPLEMENTATION_PLAN.md`, commit at the end of each completed phase, after `./build.sh --test` passes, using the `git-workflow` skill. Any other commit still needs confirmation
 - Stage changes, write a conventional commits message (max 50-char subject, 72-char body lines), then commit
 - Load the `git-workflow` skill for the full message format, character limits, and examples before committing
 - Never add co-authorship trailers or any attribution naming an AI coding agent to commit messages

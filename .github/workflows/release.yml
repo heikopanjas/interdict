@@ -191,7 +191,7 @@ jobs:
       - name: Check Coverage Gate
         run: |
           set -euo pipefail
-          scripts/coverage-gate.sh "$RESULT_BUNDLE"
+          Scripts/coverage-gate.sh "$RESULT_BUNDLE"
 
       - name: Clean Release Artifacts
         run: |
