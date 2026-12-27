@@ -29,7 +29,7 @@ internal struct APIProvider: LookupProvider, ModelListing {
         defer {
             let elapsed = start.duration(to: ContinuousClock.now).milliseconds
             DiagnosticLog.providers.notice(
-                "\(self.id.rawValue, privacy: .public) request: model \(model, privacy: .public), \(query.textKind.rawValue, privacy: .public), \(query.text.count, privacy: .public) characters, \(elapsed, privacy: .public) ms"
+                "\(self.id.rawValue, privacy: .public) request: model \(model, privacy: .public), effort \(query.effort?.rawValue ?? "recommended", privacy: .public), \(query.textKind.rawValue, privacy: .public), \(query.text.count, privacy: .public) characters, \(elapsed, privacy: .public) ms"
             )
         }
         return try self.api.outcome(from: try await self.send(request), query: query)

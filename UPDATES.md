@@ -4,6 +4,17 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-27 (v0.24.0, reasoning effort setting)
+
+- the lookup tab has a reasoning menu below the term model and below the passage model: recommended, with the level for the chosen model in brackets, or one of the levels the model accepts among none, low, medium, and high
+- rationale: low effort is the quicker default, but a user may accept a longer wait for difficult text
+- recommended is stored as nothing, so an improved recommendation reaches everyone who never chose a level; choosing another model returns to its recommended level, because levels are not comparable between models
+- claude reports the levels of each model in its model list; openai does not, so a table by model family holds them, and unlisted models show model default and get no setting
+- gpt-5.1, gpt-5.2, and gpt-5.4 are now asked for none explicitly, which is their default anyway
+- xhigh and max are left out, because their reasoning counts toward the output limit and could run into the timeout
+- the log names the effort of each request, and the measuring script sets efforts through the same code as the app
+- version bump: 0.23.2 to 0.24.0 (MINOR - new setting)
+
 ### 2026-12-27 (v0.23.2, low effort for openai)
 
 - openai models that reason at medium effort on their own are asked for low effort: o1, o3, o4, gpt-5 with mini and nano, gpt-5.5, gpt-5.6, and gpt-6

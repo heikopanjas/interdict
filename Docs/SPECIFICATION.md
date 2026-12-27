@@ -36,6 +36,7 @@ Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveal
 | **Show Dock Icon** | On by default. Apply changes immediately and restore the chosen setting at launch. |
 | **Launch at Login** | Off by default. Reflect the actual login-item status reported by macOS. |
 | **Terms, Passages** | Each is chosen in two steps in the Lookup tab: a provider, then one of its models. Providers without a saved key are disabled. The model menu lists only models that suit Interdict's API calls (see the adapters). Choosing a provider selects its preferred model: its default when listed, otherwise the first listed model. With exactly one saved key, Interdict selects that key's provider for both. The term model translates and defines terms; the passage model summarizes and translates passages. Claude Haiku 5.5 is the initial choice for both. |
+| **Reasoning** | How much the term model and the passage model reason, each in a menu below its model. Recommended is the default and names the level recommended for the chosen model, such as "Recommended (Low)". The other entries are the levels the model accepts among None, Low, Medium, and High. Another model starts with its own recommended level. A model without a choice of levels shows Model Default, dimmed. |
 | **Languages** | Choose Any Language (automatic detection) or one of the languages for the source. Choose the translation target and explanation language independently. The explanation language can also be Same as Translation, the default, which always uses the current translation target. |
 | **API Keys** | One row per provider (Claude, OpenAI) in the API Keys tab: enter, replace, or remove the key. The row shows only the last four characters of a stored key. A saved or removed key reloads the model menus. |
 | **Accessibility** | Display permission status and offer an action to open the macOS permission flow. |
@@ -86,7 +87,7 @@ With context, the model should choose the sense that fits the sentence and expla
 
 - OpenAI uses the Responses API, `POST https://api.openai.com/v1/responses`, with structured output through `text.format`. It sends the key as a bearer token and shares Claude's prompt, lookup message, and answer schema.
 - The model menus come from `GET /v1/models` and show only suitable models. Claude: models whose `capabilities` report structured outputs and low effort. OpenAI: GPT-4o, GPT-4.1, GPT-5 and later, and the o-series, without o1-mini, o1-preview, the first GPT-4o snapshot, and audio, realtime, image, search, deep-research, computer-use, and pro variants; a dated snapshot is hidden when its alias is listed; newest first.
-- OpenAI models that reason at medium effort by default (o1, o3, o4, GPT-5 with mini and nano, GPT-5.5, GPT-5.6, and GPT-6) are asked for low effort, because lookups should be quick. Other OpenAI models get no reasoning setting.
+- The recommended effort is low for Claude and for OpenAI models that reason at medium effort by default (o1, o3, o4, GPT-5 with mini and nano, GPT-5.5, GPT-5.6, and GPT-6), because lookups should be quick. It is none for GPT-5.1, GPT-5.2, and GPT-5.4, which do not reason by default. Other OpenAI models get no reasoning setting.
 - OpenAI has no initial model. A lookup with no chosen model asks the user to choose one in Settings.
 
 ### Concurrency and storage

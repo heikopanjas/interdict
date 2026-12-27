@@ -70,6 +70,15 @@ struct ModelCatalogTests {
         #expect(openAIOnly.adjusted(ModelChoice(provider: .openAI, model: "gpt-5")) == ModelChoice(provider: .openAI, model: "gpt-5"))
     }
 
+    @Test func effortsTheModelRejectsGiveWayToTheRecommendedOne() async {
+        let haiku = ModelInfo(
+            id: "claude-haiku-5-5", name: "Claude Haiku 5.5", effort: EffortSupport(levels: [.low, .medium], recommended: .low))
+        let catalog = await Self.catalog([Self.claude([haiku])])
+        let accepted = ModelChoice(provider: .claude, model: "claude-haiku-5-5", effort: .medium)
+        #expect(catalog.adjusted(accepted) == accepted)
+        #expect(catalog.adjusted(ModelChoice(provider: .claude, model: "claude-haiku-5-5", effort: .off)) == .standard)
+    }
+
     @Test func unlistedModelGivesWayToThePreferredModel() async {
         let catalog = await Self.catalog([Self.claude([Self.opus, Self.haiku])])
         #expect(catalog.adjusted(ModelChoice(provider: .claude, model: "claude-2")) == .standard)

@@ -8,6 +8,8 @@ internal struct ProviderQuery: Equatable, Sendable {
     internal let explanationLanguage: Language
     /// The model to ask. Empty means the provider's default.
     internal var model = ""
+    /// The reasoning effort to ask for, or `nil` for the one recommended for the model.
+    internal var effort: ReasoningEffort?
 
     internal var textKind: TextKind {
         return TextKind(classifying: self.text)

@@ -80,6 +80,59 @@ struct LookupSettingsViewControllerTests {
         #expect(self.test.preferences.passageModel == .standard)
     }
 
+    nonisolated static let reasoning = ModelListingStub(
+        id: .openAI,
+        result: .success([
+            ModelInfo(id: "gpt-a", name: "gpt-a", effort: EffortSupport(levels: [.off, .low, .medium], recommended: .low)),
+            ModelInfo(id: "gpt-b", name: "gpt-b", effort: EffortSupport(levels: [.low, .medium], recommended: .medium)),
+            ModelInfo(id: "gpt-c", name: "gpt-c")
+        ]))
+
+    @Test func effortMenuFollowsTheModelAndSavesTheChoice() async {
+        self.test.preferences.termModel = ModelChoice(provider: .openAI, model: "gpt-a")
+        let controller = await self.loadedController(listings: [Self.claude, Self.reasoning])
+        let picker = controller.termPicker
+        #expect(Self.titles(of: picker.effortPopUp) == ["Recommended (Low)", "None", "Low", "Medium"])
+        #expect(picker.effortPopUp.titleOfSelectedItem == "Recommended (Low)")
+        #expect(picker.effortPopUp.isEnabled == true)
+
+        picker.effortPopUp.selectItem(withTitle: "None")
+        picker.effortChanged(picker.effortPopUp)
+        #expect(self.test.preferences.termModel == ModelChoice(provider: .openAI, model: "gpt-a", effort: .off))
+        #expect(picker.effortPopUp.titleOfSelectedItem == "None")
+        #expect(self.test.preferences.passageModel == .standard)
+
+        // Choosing the same model again keeps the effort, another model starts with its recommended one.
+        picker.modelChanged(picker.modelPopUp)
+        #expect(self.test.preferences.termModel.effort == .off)
+        picker.modelPopUp.selectItem(withTitle: "gpt-b")
+        picker.modelChanged(picker.modelPopUp)
+        #expect(self.test.preferences.termModel == ModelChoice(provider: .openAI, model: "gpt-b"))
+        #expect(Self.titles(of: picker.effortPopUp) == ["Recommended (Medium)", "Low", "Medium"])
+
+        picker.effortPopUp.selectItem(withTitle: "Low")
+        picker.effortChanged(picker.effortPopUp)
+        picker.effortPopUp.selectItem(withTitle: "Recommended (Medium)")
+        picker.effortChanged(picker.effortPopUp)
+        #expect(self.test.preferences.termModel == ModelChoice(provider: .openAI, model: "gpt-b"))
+    }
+
+    @Test func modelsWithoutEffortsDisableTheEffortMenu() async {
+        self.test.preferences.passageModel = ModelChoice(provider: .openAI, model: "gpt-c")
+        let controller = await self.loadedController(listings: [Self.claude, Self.reasoning])
+        #expect(Self.titles(of: controller.passagePicker.effortPopUp) == ["Model Default"])
+        #expect(controller.passagePicker.effortPopUp.isEnabled == false)
+    }
+
+    @Test func chosenEffortShowsBeforeTheModelsLoad() {
+        self.test.preferences.termModel = ModelChoice(provider: .openAI, model: "gpt-a", effort: .medium)
+        let controller = self.makeController()
+        #expect(Self.titles(of: controller.termPicker.effortPopUp) == ["Recommended", "Medium"])
+        #expect(controller.termPicker.effortPopUp.titleOfSelectedItem == "Medium")
+        #expect(Self.titles(of: controller.passagePicker.effortPopUp) == ["Recommended"])
+        #expect(controller.passagePicker.effortPopUp.isEnabled == false)
+    }
+
     @Test func passagePickerSavesThePassageModel() async {
         let controller = await self.loadedController()
         let picker = controller.passagePicker
@@ -155,6 +208,7 @@ struct LookupSettingsViewControllerTests {
         let handlers: [(NSPopUpButton, (NSPopUpButton) -> Void)] = [
             (controller.termPicker.providerPopUp, controller.termPicker.providerChanged),
             (controller.termPicker.modelPopUp, controller.termPicker.modelChanged),
+            (controller.termPicker.effortPopUp, controller.termPicker.effortChanged),
             (controller.sourceLanguagePopUp, controller.sourceLanguageChanged),
             (controller.translationLanguagePopUp, controller.translationLanguageChanged),
             (controller.explanationLanguagePopUp, controller.explanationLanguageChanged)

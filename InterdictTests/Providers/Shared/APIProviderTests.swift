@@ -129,7 +129,8 @@ struct APIProviderTests {
         self.storeKey("sk-ant-api03-test")
         let http = HTTPClientStub(replies: [.response(Self.claudeModels, status: 200, headers: [:])])
         let models = try await self.provider(http).models()
-        #expect(models == [ModelInfo(id: "claude-haiku-5-5", name: "Claude Haiku 5.5")])
+        let effort = EffortSupport(levels: [.low], recommended: .low)
+        #expect(models == [ModelInfo(id: "claude-haiku-5-5", name: "Claude Haiku 5.5", effort: effort)])
         #expect(http.requests.first?.url?.absoluteString == "https://api.anthropic.com/v1/models?limit=1000")
         #expect(http.requests.first?.value(forHTTPHeaderField: "x-api-key") == "sk-ant-api03-test")
     }

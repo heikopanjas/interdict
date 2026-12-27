@@ -1,13 +1,18 @@
 import AppKit
 
-/// Chooses a model in two steps: a provider, then one of its suitable models. Providers without a stored key are disabled.
+/// Chooses a model in two steps: a provider, then one of its suitable models. Providers without a stored key are disabled. A third
+/// menu chooses how much the model reasons.
 @MainActor
 internal final class ModelPicker: NSObject {
     internal static let providerWidth: CGFloat = 120
     internal static let modelWidth: CGFloat = 232
+    private static let spacing: CGFloat = 8
+    /// The width of both model menus together, which the menus on their own line share.
+    internal static let width = ModelPicker.providerWidth + ModelPicker.spacing + ModelPicker.modelWidth
 
     internal let providerPopUp = NSPopUpButton()
     internal let modelPopUp = NSPopUpButton()
+    internal let effortPopUp = NSPopUpButton()
 
     private let catalog: ModelCatalog
     private let read: () -> ModelChoice
@@ -22,7 +27,10 @@ internal final class ModelPicker: NSObject {
         self.providerPopUp.action = #selector(self.providerChanged(_:))
         self.modelPopUp.target = self
         self.modelPopUp.action = #selector(self.modelChanged(_:))
-        for (popUp, width) in [(self.providerPopUp, Self.providerWidth), (self.modelPopUp, Self.modelWidth)] {
+        self.effortPopUp.target = self
+        self.effortPopUp.action = #selector(self.effortChanged(_:))
+        let widths = [(self.providerPopUp, Self.providerWidth), (self.modelPopUp, Self.modelWidth), (self.effortPopUp, Self.width)]
+        for (popUp, width) in widths {
             popUp.autoenablesItems = false
             popUp.widthAnchor.constraint(equalToConstant: width).isActive = true
         }
@@ -31,7 +39,7 @@ internal final class ModelPicker: NSObject {
     /// The provider and model menus on one line.
     internal var controls: NSStackView {
         let stack = NSStackView(views: [self.providerPopUp, self.modelPopUp])
-        stack.spacing = 8
+        stack.spacing = Self.spacing
         return stack
     }
 
@@ -70,6 +78,35 @@ internal final class ModelPicker: NSObject {
         else {
             self.modelPopUp.selectItem(at: 0)
         }
+        self.refreshEffort(of: choice)
+    }
+
+    /// Lists the efforts of the chosen model below the recommended one. A model without a choice of efforts disables the menu.
+    private func refreshEffort(of choice: ModelChoice) -> Void {
+        let model = self.catalog.model(of: choice)
+        let support = model?.effort ?? .unknown
+        var levels = support.levels
+        // Like the chosen model, the chosen effort stays visible until the lists have loaded.
+        if let effort = choice.effort, levels.contains(effort) == false {
+            levels.insert(effort, at: 0)
+        }
+        var title = String(localized: "Recommended")
+        if let recommended = support.recommended {
+            title = String(localized: "Recommended (\(recommended.displayName))")
+        }
+        else if model != nil {
+            title = String(localized: "Model Default")
+        }
+        let menu = NSMenu()
+        menu.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
+        for level in levels {
+            let item = NSMenuItem(title: level.displayName, action: nil, keyEquivalent: "")
+            item.representedObject = level.rawValue
+            menu.addItem(item)
+        }
+        self.effortPopUp.menu = menu
+        self.effortPopUp.select(menu.items.first { ($0.representedObject as? String) == choice.effort?.rawValue })
+        self.effortPopUp.isEnabled = levels.isEmpty == false
     }
 
     /// Saves the catalog's adjustment of the stored choice, such as the provider of the only stored key.
@@ -93,7 +130,22 @@ internal final class ModelPicker: NSObject {
 
     @objc internal func modelChanged(_ sender: NSPopUpButton) -> Void {
         if let model = sender.selectedItem?.representedObject as? String {
-            self.write(ModelChoice(provider: self.read().provider, model: model))
+            let choice = self.read()
+            // Efforts of different models are not comparable, so another model starts with its recommended one.
+            if model != choice.model {
+                self.write(ModelChoice(provider: choice.provider, model: model))
+            }
+        }
+        self.refresh()
+    }
+
+    @objc internal func effortChanged(_ sender: NSPopUpButton) -> Void {
+        if let item = sender.selectedItem {
+            let choice = self.read()
+            let effort = (item.representedObject as? String).flatMap { ReasoningEffort(rawValue: $0) }
+            if effort != choice.effort {
+                self.write(ModelChoice(provider: choice.provider, model: choice.model, effort: effort))
+            }
         }
         self.refresh()
     }

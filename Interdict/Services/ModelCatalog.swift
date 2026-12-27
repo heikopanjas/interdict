@@ -41,6 +41,11 @@ internal final class ModelCatalog {
         return []
     }
 
+    /// The listed model of a choice, or `nil` while its provider's list is missing or does not offer it.
+    internal func model(of choice: ModelChoice) -> ModelInfo? {
+        return self.models(of: choice.provider).first { $0.id == choice.model }
+    }
+
     internal func hasKey(_ provider: ProviderID) -> Bool {
         return self.isLoaded == false || self.providersWithKeys.contains(provider)
     }
@@ -56,7 +61,8 @@ internal final class ModelCatalog {
     }
 
     /// The choice to use once the lists are known. With a single stored key, its provider is chosen. A model the list does not
-    /// offer, because it is unsuitable or gone, gives way to the provider's preferred model.
+    /// offer, because it is unsuitable or gone, gives way to the provider's preferred model, and an effort the model does not accept
+    /// to the recommended one.
     internal func adjusted(_ choice: ModelChoice) -> ModelChoice {
         if self.isLoaded == false {
             return choice
@@ -68,9 +74,14 @@ internal final class ModelCatalog {
                 }
             }
         }
-        let models = self.models(of: choice.provider)
-        if models.isEmpty == false && models.contains(where: { $0.id == choice.model }) == false {
+        if self.models(of: choice.provider).isEmpty == true {
+            return choice
+        }
+        guard let model = self.model(of: choice) else {
             return ModelChoice(provider: choice.provider, model: self.preferredModel(of: choice.provider))
+        }
+        if let effort = choice.effort, model.effort.levels.contains(effort) == false {
+            return ModelChoice(provider: choice.provider, model: choice.model)
         }
         return choice
     }

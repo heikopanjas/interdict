@@ -42,7 +42,10 @@ internal struct ClaudeAPI: ModelAPI {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         do {
             let models = try decoder.decode(ClaudeModelsResponse.self, from: data).data.filter(\.isSuitable)
-            return models.map { ModelInfo(id: $0.id, name: $0.displayName) }
+            return models.map { model in
+                let effort = EffortSupport(levels: model.effortLevels, recommended: self.configuration.effort)
+                return ModelInfo(id: model.id, name: model.displayName, effort: effort)
+            }
         }
         catch {
             throw LookupError.unusableResponse

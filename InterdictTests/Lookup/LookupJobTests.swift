@@ -7,12 +7,14 @@ struct LookupJobTests {
 
     @Test func lookupAsksTheChosenModelForBothTasksInOneJob() {
         let openAI = StubProvider(id: .openAI, result: .success(Self.senses))
-        let request = LookupRequest.testing(context: "The bond yields 4%.", model: ModelChoice(provider: .openAI, model: "gpt-test"))
+        let request = LookupRequest.testing(
+            context: "The bond yields 4%.", model: ModelChoice(provider: .openAI, model: "gpt-test", effort: .high))
         let job = LookupJob.job(for: request, registry: ProviderRegistry(providers: [openAI]))
         #expect(job.providerID == .openAI)
         #expect(job.provider?.id == .openAI)
         #expect(job.query.tasks == [.translate, .define])
         #expect(job.query.model == "gpt-test")
+        #expect(job.query.effort == .high)
         #expect(job.query.context == "The bond yields 4%.")
     }
 

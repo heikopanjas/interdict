@@ -25,7 +25,7 @@ struct PreferencesTests {
         let preferences = Preferences(store: store)
         preferences.showsDockIcon = false
         preferences.termModel = ModelChoice(provider: .openAI, model: "gpt-test")
-        preferences.passageModel = ModelChoice(provider: .claude, model: "claude-test")
+        preferences.passageModel = ModelChoice(provider: .claude, model: "claude-test", effort: .high)
         preferences.sourceLanguage = .german
         preferences.translationLanguage = .english
         preferences.explanationLanguage = .english
@@ -37,7 +37,7 @@ struct PreferencesTests {
 
         #expect(preferences.showsDockIcon == false)
         #expect(preferences.termModel == ModelChoice(provider: .openAI, model: "gpt-test"))
-        #expect(preferences.passageModel == ModelChoice(provider: .claude, model: "claude-test"))
+        #expect(preferences.passageModel == ModelChoice(provider: .claude, model: "claude-test", effort: .high))
         #expect(preferences.sourceLanguage == .german)
         #expect(preferences.translationLanguage == .english)
         #expect(preferences.explanationLanguage == .english)
@@ -71,6 +71,18 @@ struct PreferencesTests {
     func choicesOfRemovedProvidersFallBackToTheStandardModel(storageValue: String) {
         let store = KeyValueStoreDouble(values: [Preferences.Key.termModel.rawValue: storageValue])
         #expect(Preferences(store: store).termModel == .standard)
+    }
+
+    @Test func recommendedEffortIsStoredAsNothing() {
+        let store = KeyValueStoreDouble()
+        let preferences = Preferences(store: store)
+        preferences.termModel = ModelChoice(provider: .openAI, model: "gpt-test", effort: .off)
+        #expect(store.values[Preferences.Key.termEffort.rawValue] as? String == "none")
+        #expect(preferences.termModel.effort == .off)
+        preferences.termModel = ModelChoice(provider: .openAI, model: "gpt-test")
+        #expect(store.values[Preferences.Key.termEffort.rawValue] == nil)
+        store.set("extreme", forKey: Preferences.Key.termEffort.rawValue)
+        #expect(preferences.termModel == ModelChoice(provider: .openAI, model: "gpt-test"))
     }
 
     static let changedTypography = TypographySettings(

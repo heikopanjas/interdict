@@ -19,7 +19,7 @@ Interdict is a native macOS app that translates and explains selected text. The 
 Key features:
 
 - Global lookup shortcut, recorded by the user with the KeyboardShortcuts package
-- One model for terms (translation and definition) and one for passages (summary and translation), each chosen in two steps: a provider with a saved key, then one of its suitable models. With exactly one saved key, its provider is chosen automatically. `ModelCatalog` holds the lists, the key state, and the adjustment rules; `ModelPicker` is the two-menu control
+- One model for terms (translation and definition) and one for passages (summary and translation), each chosen in two steps: a provider with a saved key, then one of its suitable models. With exactly one saved key, its provider is chosen automatically. `ModelCatalog` holds the lists, the key state, and the adjustment rules; `ModelPicker` is the control with the provider, model, and reasoning menus
 - Every lookup is a single request to the chosen model, so each translation stays grouped with its definition or summary. Never split a lookup across providers again: separate requests broke the grouping
 - Manual input when no selection can be read
 - Dock app with a setting to hide the Dock icon, and an optional login item
@@ -149,9 +149,9 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 - Reach system singletons (`URLSession.shared`, `UserDefaults.standard`, `SMAppService.mainApp`, `NSWorkspace.shared`, `NSPasteboard.general`, Keychain, and Accessibility calls) only inside thin adapters that conform to these protocols. All other code depends on the protocols
 - Test doubles (mocks, stubs, and spies) live in the test target and conform to the same protocols. Production code contains no test-only branches or flags
 - The explanation language is an `ExplanationLanguage`: `.sameAsTranslation` (stored as "translation", shown as Same as Translation, the default) or `.specific(Language)`. `LookupRequest.snapshot` resolves it against the translation language, so requests, providers, and formatters only ever see a concrete `Language`
-- The coordinator snapshots the input and the `ModelChoice` (provider plus model ID) for its text kind at the start of a lookup, and runs one `LookupJob` that asks for both tasks
+- The coordinator snapshots the input and the `ModelChoice` (provider, model ID, and effort) for its text kind at the start of a lookup, and runs one `LookupJob` that asks for both tasks
 - Model providers share one `APIProvider` that reads the key, picks the model, sends, and parses. Each vendor implements `ModelAPI` (requests, response envelope, error mapping, model list). Prompt, lookup message, answer schema, and answer parsing live in `Providers/Shared` and are the same for every vendor
-- `OpenAIAPI.reasonsByDefault` names the OpenAI models that reason at medium effort on their own; only those get `reasoning.effort` `low`. Check a new model family's default on its model page before adding it. Do not send `none` or `minimal`, which several GPT-6 models reject
+- Each model choice carries an optional `ReasoningEffort`; `nil` means the effort recommended for the model, and it is stored as nothing so later recommendations apply. `EffortSupport` holds a model's levels and its recommendation. Claude's levels come from its model list, OpenAI's from `OpenAIEffortTable`, because its list does not report them. Check a new OpenAI family on its model page before adding it there: several GPT-6 models reject `none`, and a rejected level fails every lookup. Unlisted models get no effort setting. `xhigh` and `max` are left out, since their reasoning counts toward the output limit and the timeout
 - A new lookup cancels the previous one. Check that a result belongs to the active lookup before updating the UI
 - Run AppKit work and activation policy changes on the main actor. Bound the time spent waiting for the source app's accessibility response
 - Keep the Claude model ID in one constant. Request structured JSON through `output_config.format` and keep a valid no-match result separate from transport and decoding errors

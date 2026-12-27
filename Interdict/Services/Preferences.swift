@@ -7,6 +7,8 @@ internal final class Preferences {
         case showsDockIcon
         case termModel
         case passageModel
+        case termEffort
+        case passageEffort
         case sourceLanguage
         case translationLanguage
         case explanationLanguage
@@ -116,20 +118,20 @@ internal final class Preferences {
     /// The model that translates and defines terms, in one request.
     internal var termModel: ModelChoice {
         get {
-            return self.modelChoice(for: .termModel)
+            return self.modelChoice(for: .termModel, effort: .termEffort)
         }
         set {
-            self.store.set(newValue.storageValue, forKey: Key.termModel.rawValue)
+            self.save(newValue, for: .termModel, effort: .termEffort)
         }
     }
 
     /// The model that summarizes and translates passages, in one request.
     internal var passageModel: ModelChoice {
         get {
-            return self.modelChoice(for: .passageModel)
+            return self.modelChoice(for: .passageModel, effort: .passageEffort)
         }
         set {
-            self.store.set(newValue.storageValue, forKey: Key.passageModel.rawValue)
+            self.save(newValue, for: .passageModel, effort: .passageEffort)
         }
     }
 
@@ -160,11 +162,18 @@ internal final class Preferences {
         }
     }
 
-    private func modelChoice(for key: Key) -> ModelChoice {
+    /// The recommended effort is stored as nothing, so it follows later recommendations.
+    private func save(_ choice: ModelChoice, for key: Key, effort effortKey: Key) -> Void {
+        self.store.set(choice.storageValue, forKey: key.rawValue)
+        self.store.set(choice.effort?.rawValue, forKey: effortKey.rawValue)
+    }
+
+    private func modelChoice(for key: Key, effort effortKey: Key) -> ModelChoice {
         guard let storageValue = self.store.object(forKey: key.rawValue) as? String else {
             return .standard
         }
-        guard let choice = ModelChoice(storageValue: storageValue) else {
+        let effort = (self.store.object(forKey: effortKey.rawValue) as? String).flatMap { ReasoningEffort(rawValue: $0) }
+        guard let choice = ModelChoice(storageValue: storageValue, effort: effort) else {
             return .standard
         }
         return choice

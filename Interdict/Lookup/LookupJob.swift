@@ -10,6 +10,7 @@ internal struct LookupJob: Sendable {
             tasks: [.translate, .define], text: request.input.text, context: request.input.context, sourceLanguage: request.sourceLanguage,
             translationLanguage: request.translationLanguage, explanationLanguage: request.explanationLanguage)
         query.model = request.model.model
+        query.effort = request.model.effort
         return LookupJob(providerID: request.model.provider, provider: registry.provider(for: request.model.provider), query: query)
     }
 

@@ -24,24 +24,22 @@ struct Sample: Sendable {
     ]
 }
 
-/// One way to ask: an API, a model, and JSON members to add to the body the app sends.
+/// One way to ask: an API, a model, an effort, or `nil` for the recommended one, and JSON members to add to the body the app sends.
 struct Variant: Sendable {
     let name: String
     let api: any ModelAPI
     let model: String
     let apiKey: String
-    let addedMembers: String
+    var effort: ReasoningEffort?
+    var addedMembers = ""
 
-    /// The app's own request. Added members go in front, so the rest of the body stays byte for byte what the app sends. An added
-    /// effort takes the place of the app's.
+    /// The app's own request. Added members go in front, so the rest of the body stays byte for byte what the app sends.
     func request(for query: ProviderQuery) throws(LookupError) -> URLRequest {
+        var query = query
+        query.effort = self.effort
         var request = try self.api.lookupRequest(for: query, model: self.model, apiKey: self.apiKey)
         if self.addedMembers.isEmpty == false {
-            var body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
-            if self.addedMembers.hasPrefix(#""reasoning":"#) == true {
-                body = body.replacingOccurrences(of: #""reasoning":{"effort":"\#(OpenAIConfiguration.standard.effort)"},"#, with: "")
-            }
-            request.httpBody = Data("{\(self.addedMembers),\(body.dropFirst())".utf8)
+            request.httpBody = Data("{\(self.addedMembers),".utf8) + (request.httpBody ?? Data()).dropFirst()
         }
         return request
     }
@@ -99,15 +97,14 @@ struct MeasureLookups {
         if let key = environment["ANTHROPIC_API_KEY"], key.isEmpty == false {
             let model = environment["CLAUDE_MODEL"] ?? ClaudeConfiguration.standard.model
             let api = ClaudeAPI(configuration: .standard)
-            variants.append(Variant(name: "\(model), as in the app", api: api, model: model, apiKey: key, addedMembers: ""))
+            variants.append(Variant(name: "\(model), as in the app", api: api, model: model, apiKey: key))
             variants.append(
                 Variant(name: "\(model), no thinking", api: api, model: model, apiKey: key, addedMembers: #""thinking":{"type":"disabled"}"#))
         }
         if let key = environment["OPENAI_API_KEY"], key.isEmpty == false, let model = environment["OPENAI_MODEL"], model.isEmpty == false {
             let api = OpenAIAPI(configuration: .standard)
-            variants.append(Variant(name: "\(model), as in the app", api: api, model: model, apiKey: key, addedMembers: ""))
-            variants.append(
-                Variant(name: "\(model), medium effort", api: api, model: model, apiKey: key, addedMembers: #""reasoning":{"effort":"medium"}"#))
+            variants.append(Variant(name: "\(model), as in the app", api: api, model: model, apiKey: key))
+            variants.append(Variant(name: "\(model), medium effort", api: api, model: model, apiKey: key, effort: .medium))
         }
         return variants
     }
