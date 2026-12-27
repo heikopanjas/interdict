@@ -64,35 +64,39 @@ internal struct ResultsFormatter {
     private func appendSection(
         _ section: LookupSection, index: Int, request: LookupRequest, textKind: TextKind, to text: NSMutableAttributedString
     ) -> Void {
-        if case .loaded(.senses(let senses, let reliability)) = section.state {
-            if senses.isEmpty == false {
-                self.appendSenses(senses, reliability: reliability, section: section, index: index, request: request, textKind: textKind, to: text)
-                return
-            }
-        }
-        let copy: ResultsAction? = (self.plainText(of: section, part: .all).isEmpty == true) ? nil : .copy(section: index, part: .all)
-        self.appendLabel(Self.title(for: .all, textKind: textKind), copy: copy, to: text)
         switch section.state {
+            case .streaming(let senses):
+                self.appendSenses(senses, reliability: nil, section: section, index: index, request: request, textKind: textKind, to: text)
+            case .loaded(.senses(let senses, let reliability)) where senses.isEmpty == false:
+                self.appendSenses(
+                    senses, reliability: reliability, section: section, index: index, request: request, textKind: textKind, to: text)
             case .loading:
-                self.appendStatus(String(localized: "Looking up…"), action: nil, to: text)
+                self.appendMessage(String(localized: "Looking up…"), action: nil, textKind: textKind, to: text)
             case .failed(let error):
-                self.appendStatus(
+                self.appendMessage(
                     LookupErrorPresentation.message(for: error, provider: section.provider), action: LookupErrorPresentation.action(for: error),
-                    to: text)
+                    textKind: textKind, to: text)
             case .loaded:
-                // Answers with senses return above, so a loaded section here found nothing.
-                self.appendStatus(String(localized: "No match."), action: nil, to: text)
+                self.appendMessage(String(localized: "No match."), action: nil, textKind: textKind, to: text)
         }
     }
 
-    /// Terms group each translation with its definition under one label. Passages show labelled blocks.
+    /// The label of a section without results, and a message instead of them.
+    private func appendMessage(_ message: String, action: ResultsAction?, textKind: TextKind, to text: NSMutableAttributedString) -> Void {
+        self.appendLabel(Self.title(for: .all, textKind: textKind), copy: nil, to: text)
+        self.appendStatus(message, action: action, to: text)
+    }
+
+    /// Terms group each translation with its definition under one label. Passages show labelled blocks. The reliability is `nil` while the
+    /// answer is still arriving. Until then there are no Copy links either, because they would copy an incomplete text.
     private func appendSenses(
-        _ senses: [Sense], reliability: Int, section: LookupSection, index: Int, request: LookupRequest, textKind: TextKind,
+        _ senses: [Sense], reliability: Int?, section: LookupSection, index: Int, request: LookupRequest, textKind: TextKind,
         to text: NSMutableAttributedString
     ) -> Void {
         switch textKind {
             case .term:
-                self.appendLabel(Self.title(for: .all, textKind: textKind), copy: .copy(section: index, part: .all), to: text)
+                let copy: ResultsAction? = (reliability == nil) ? nil : .copy(section: index, part: .all)
+                self.appendLabel(Self.title(for: .all, textKind: textKind), copy: copy, to: text)
                 for (position, sense) in senses.enumerated() {
                     self.appendGroupedSense(sense, number: position + 1, showsLabel: senses.count > 1, request: request, to: text)
                 }
@@ -147,7 +151,10 @@ internal struct ResultsFormatter {
 
     /// The model's own estimate of how reliable the answer is, below the answer and named as an estimate. It is set like the block
     /// labels and their Copy links: small tracked capitals.
-    private func appendReliability(_ reliability: Int, provider: ProviderID, to text: NSMutableAttributedString) -> Void {
+    private func appendReliability(_ reliability: Int?, provider: ProviderID, to text: NSMutableAttributedString) -> Void {
+        guard let reliability = reliability else {
+            return
+        }
         let spacing = ParagraphSpacing(before: Typography.senseSpacing, after: Typography.paragraphSpacing)
         let title = Self.reliabilityText(reliability, provider: provider).uppercased(with: .current)
         text.appendParagraph([TextRun(text: title, attributes: self.typography.attributes(for: .sectionLabel, spacing: spacing))])
@@ -160,7 +167,7 @@ internal struct ResultsFormatter {
 
     /// One labelled block per part: SUMMARY, then TRANSLATION.
     private func appendBlocks(
-        of senses: [Sense], reliability: Int, provider: ProviderID, index: Int, request: LookupRequest, textKind: TextKind,
+        of senses: [Sense], reliability: Int?, provider: ProviderID, index: Int, request: LookupRequest, textKind: TextKind,
         to text: NSMutableAttributedString
     ) -> Void {
         let parts: [SectionPart] = [.definitions, .translations]
@@ -177,7 +184,8 @@ internal struct ResultsFormatter {
             if items.isEmpty == true {
                 continue
             }
-            self.appendLabel(Self.title(for: part, textKind: textKind), copy: .copy(section: index, part: part), to: text)
+            let copy: ResultsAction? = (reliability == nil) ? nil : .copy(section: index, part: part)
+            self.appendLabel(Self.title(for: part, textKind: textKind), copy: copy, to: text)
             for (position, item) in items.enumerated() {
                 let spacing = ParagraphSpacing(before: (position == 0) ? 0 : Typography.withinSenseSpacing, after: Typography.paragraphSpacing)
                 self.appendItem(

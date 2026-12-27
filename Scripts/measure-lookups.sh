@@ -14,7 +14,7 @@ mkdir -p .build
 SOURCES=(Scripts/measure-lookups.swift
     Interdict/Lookup/{Language,LookupError,LookupTask,Sense,SourceLanguage,TextKind}.swift
     Interdict/Services/{APIKeyFormat,DiagnosticLog,KeychainConfiguration,KeychainError,KeychainStore}.swift
-    Interdict/System/{Duration+Milliseconds,HTTPClient,SecItemAPI,URLSession+HTTPClient}.swift)
+    Interdict/System/{Duration+Milliseconds,HTTPClient,LineSequence,SecItemAPI,URLSession+HTTPClient}.swift)
 while IFS= read -r file; do
     SOURCES+=("$file")
 done < <(find Interdict/Providers -name '*.swift')

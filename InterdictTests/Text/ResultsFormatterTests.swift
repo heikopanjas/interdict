@@ -48,6 +48,18 @@ struct ResultsFormatterTests {
         #expect(text.linkedActions == [.copy(section: 0, part: .definitions), .copy(section: 0, part: .translations)])
     }
 
+    @Test func arrivingAnswersHaveNoCopyLinksAndNoReliability() {
+        let started = Sense(label: "farming", translation: "Ern", explanation: nil)
+        let term = self.formatter.format(self.state([LookupSection(provider: .claude, state: .streaming([Self.finance, started]))]))
+        #expect(term.string == "TRANSLATION AND DEFINITION\n1\tRendite  finance\n\tDer Ertrag einer Anlage.\n2\tErn  farming\n")
+        #expect(term.linkedActions.isEmpty == true)
+
+        let summary = LookupSection(provider: .claude, state: .streaming([Sense(label: "passage", translation: nil, explanation: "Kurz ge")]))
+        let passage = self.formatter.format(self.state([summary], request: .testing(text: Self.passageText)))
+        #expect(passage.string == "SUMMARY\nKurz ge\n")
+        #expect(self.formatter.plainText(of: summary, part: .all).isEmpty == true)
+    }
+
     @Test func passageWithoutTranslationShowsOnlyItsSummary() {
         let sense = Sense(label: "passage", translation: nil, explanation: "Kurz.")
         let section = LookupSection(provider: .claude, state: .loaded(.senses([sense], reliability: 90)))

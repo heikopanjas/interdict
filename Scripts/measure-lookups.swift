@@ -47,16 +47,14 @@ struct Variant: Sendable {
 
 struct Measurement: Sendable {
     let milliseconds: Int64
+    /// When the first translation or definition began to arrive. `nil` when none did.
+    let firstSense: Int64?
     let usage: TokenUsage?
     let result: Result<ProviderOutcome, LookupError>
 
     var isFailure: Bool {
         return (try? self.result.get()) == nil
     }
-}
-
-struct UsageEnvelope: Decodable {
-    let usage: TokenUsage?
 }
 
 @main
@@ -144,27 +142,24 @@ struct MeasureLookups {
 
     static func measure(_ variant: Variant, query: ProviderQuery, session: URLSession) async -> Measurement {
         let start = ContinuousClock.now
-        var body = Data()
-        var result: Result<ProviderOutcome, LookupError>
+        let maximumSenses = AnswerParser.maximumSenses(for: query)
+        var firstSense: Int64?
+        var usage: TokenUsage?
+        let result: Result<ProviderOutcome, LookupError>
         do {
-            let request = try variant.request(for: query)
-            let (data, response) = try await session.data(for: request)
-            body = data
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if status == 200 {
-                result = .success(try variant.api.outcome(from: data, query: query))
+            let answer = try await AnswerReader(api: variant.api, http: session).answer(to: try variant.request(for: query)) { text in
+                if firstSense == nil && PartialAnswer(text: text, maximumSenses: maximumSenses).senses.isEmpty == false {
+                    firstSense = start.duration(to: ContinuousClock.now).milliseconds
+                }
             }
-            else {
-                result = .failure(variant.api.error(status: status, body: data, retryAfter: nil))
-            }
+            usage = answer.usage
+            result = .success(try AnswerParser.outcome(fromAnswerText: answer.text, query: query))
         }
         catch {
-            result = .failure((error as? LookupError) ?? .networkUnavailable)
+            result = .failure(error)
         }
         let elapsed = start.duration(to: ContinuousClock.now).milliseconds
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        return Measurement(milliseconds: elapsed, usage: (try? decoder.decode(UsageEnvelope.self, from: body))?.usage, result: result)
+        return Measurement(milliseconds: elapsed, firstSense: firstSense, usage: usage, result: result)
     }
 
     /// Times and tokens of the successful lookups only: a rejected request is quick and would look like a gain.
@@ -176,8 +171,9 @@ struct MeasureLookups {
         }
         let output = Self.median(answered.compactMap { $0.usage?.outputTokens }.map(Int64.init))
         let thinking = Self.median(answered.compactMap { $0.usage?.thinkingTokens }.map(Int64.init))
-        return "median \(Self.median(times)) ms (\(fastest) to \(slowest)), output tokens \(output), of them thinking \(thinking), "
-            + "\(measurements.count - answered.count) failed"
+        let firstSense = Self.median(answered.compactMap(\.firstSense))
+        return "first text \(firstSense) ms, complete \(Self.median(times)) ms (\(fastest) to \(slowest)), "
+            + "output tokens \(output), of them thinking \(thinking), \(measurements.count - answered.count) failed"
     }
 
     static func median(_ values: [Int64]) -> String {

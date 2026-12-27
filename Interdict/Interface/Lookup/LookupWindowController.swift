@@ -142,9 +142,16 @@ internal final class LookupWindowController: NSObject, NSWindowDelegate, InputTe
         self.window.makeFirstResponder(self.termView)
     }
 
+    /// A lookup that starts shows from the top. Everything after that updates the text in place.
     private func showResults(for state: LookupState) -> Void {
         self.showsResults = true
-        self.resultsView.show(self.resultsFormatter.format(state))
+        let text = self.resultsFormatter.format(state)
+        if state.sections.contains(where: { $0.state == .loading }) == true {
+            self.resultsView.show(text)
+        }
+        else {
+            self.resultsView.update(text)
+        }
     }
 
     private func show(_ hint: LookupHint) -> Void {

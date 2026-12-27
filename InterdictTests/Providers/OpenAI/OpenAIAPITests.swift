@@ -27,6 +27,7 @@ struct OpenAIAPITests {
         #expect(body["model"] as? String == "gpt-test")
         #expect(body["instructions"] as? String == LookupPrompt.system)
         #expect(body["max_output_tokens"] as? Int == 16_384)
+        #expect(body["stream"] as? Bool == true)
         #expect(body["input"] as? String == (try LookupMessage.content(for: self.query)))
         let format = try #require((body["text"] as? [String: Any])?["format"] as? [String: Any])
         #expect(format["type"] as? String == "json_schema")
@@ -48,55 +49,43 @@ struct OpenAIAPITests {
         #expect(body["reasoning"] as? [String: String] == ["effort": "high"])
     }
 
-    @Test func answerFollowsReasoningItems() throws {
-        let data = APIFixtures.openAI(
-            status: "completed", output: [APIFixtures.openAIReasoning, APIFixtures.openAIMessage([APIFixtures.openAIText])])
-        let outcome = try self.api.outcome(from: data, query: self.query)
+    @Test func answerFollowsReasoningItems() async throws {
+        let outcome = try await self.api.outcome(from: APIFixtures.openAI(end: APIFixtures.openAICompleted), query: self.query)
         #expect(
             outcome == .senses([Sense(label: "finance", translation: "Rendite", explanation: "Der Ertrag einer Geldanlage.")], reliability: 90))
     }
 
-    @Test func diagnosticSummaryNamesStatusAndTokensOnly() throws {
-        let withUsage = Data(
-            #"{"status":"completed","output":[],"usage":{"output_tokens":90,"output_tokens_details":{"reasoning_tokens":64}}}"#.utf8)
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        #expect(
-            try decoder.decode(OpenAIResponse.self, from: withUsage).diagnosticSummary
-                == "status completed, output tokens 90, thinking tokens 64")
-        #expect(
-            try decoder.decode(OpenAIResponse.self, from: Data(#"{"output":[]}"#.utf8)).diagnosticSummary
-                == "status none, output tokens unknown, thinking tokens unknown")
+    @Test func theEndCarriesTheTokenCounts() throws {
+        let usage = TokenUsage(outputTokens: 90, outputTokensDetails: TokenUsage.Details(thinkingTokens: nil, reasoningTokens: 64))
+        #expect(try self.api.event(from: APIFixtures.json(APIFixtures.openAICompleted)) == .completed(usage))
+        #expect(usage.thinkingTokens == 64)
+        #expect(try self.api.event(from: Data(#"{"type":"response.completed"}"#.utf8)) == .completed(nil))
+        #expect(try self.api.event(from: Data(#"{"type":"response.output_text.delta"}"#.utf8)) == .text(""))
     }
 
-    @Test func refusalIsReported() {
-        let data = APIFixtures.openAI(
-            status: "completed", output: [APIFixtures.openAIMessage([["type": "refusal", "refusal": "No."]])])
-        #expect(throws: LookupError.refused) {
-            try self.api.outcome(from: data, query: self.query)
-        }
-    }
-
-    @Test(arguments: [("max_output_tokens", LookupError.answerTooLong), ("content_filter", .refused)])
-    func incompleteAnswersAreReported(reason: String, error: LookupError) {
-        let data = APIFixtures.openAI(status: "incomplete", output: [], incompleteReason: reason)
-        #expect(throws: error) {
-            try self.api.outcome(from: data, query: self.query)
-        }
-    }
-
-    static let unusable: [Data] = [
-        Data("not json".utf8),
-        APIFixtures.openAI(status: nil, output: [APIFixtures.openAIMessage([APIFixtures.openAIText])]),
-        APIFixtures.openAI(status: "failed", output: []),
-        APIFixtures.openAI(status: "completed", output: [["type": "message"]]),
-        APIFixtures.openAI(status: "completed", output: [APIFixtures.openAIMessage([["type": "output_text"]])])
+    static let failures: [([String: any Sendable], LookupError)] = [
+        (["type": "response.refusal.delta", "delta": "No."], .refused),
+        (["type": "response.incomplete", "response": ["incomplete_details": ["reason": "max_output_tokens"]]], .answerTooLong),
+        (["type": "response.incomplete", "response": ["incomplete_details": ["reason": "content_filter"]]], .refused),
+        (["type": "response.failed", "response": ["error": ["code": "server_error"]]], .temporarilyUnavailable),
+        (["type": "response.failed"], .unusableResponse),
+        (["type": "error", "code": "insufficient_quota"], .usageLimitReached),
+        (["type": "error", "code": "rate_limit_exceeded"], .rateLimited(retryAfter: nil)),
+        // A stream that simply stops was cut off, even after a whole answer.
+        (["type": "response.output_text.done"], .unusableResponse)
     ]
 
-    @Test(arguments: Self.unusable)
-    func unusableResponsesAreReported(data: Data) {
-        #expect(throws: LookupError.unusableResponse) {
-            try self.api.outcome(from: data, query: self.query)
+    @Test(arguments: Self.failures)
+    func answersThatDoNotCompleteAreReported(end: [String: any Sendable], error: LookupError) async {
+        await #expect(throws: error) {
+            try await self.api.outcome(from: APIFixtures.openAI(end: end), query: self.query)
+        }
+    }
+
+    @Test(arguments: [APIFixtures.openAI(answer: "{not json", end: APIFixtures.openAICompleted), Data("data: not json\n".utf8), Data()])
+    func unusableResponsesAreReported(body: Data) async {
+        await #expect(throws: LookupError.unusableResponse) {
+            try await self.api.outcome(from: body, query: self.query)
         }
     }
 

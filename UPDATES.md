@@ -4,6 +4,17 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-27 (v0.25.0, streamed answers)
+
+- answers from claude and openai stream in and show as they arrive: terms field by field, passages flowing; copy links and the reliability line appear once the answer is complete
+- rationale: measured lookups spend most of their time writing the answer, so showing it early shortens the felt wait the most
+- partial answers are for display only; the final result still comes from the complete text through the strict parser, and a stream that ends without its completion event is an error
+- partial answers and the final state share one ordered stream, so a late partial answer cannot replace the final one; the window updates at most every 50 milliseconds and always gets the newest text
+- response lines are split at line feeds only, because foundation's line reader also splits at unicode line separators inside a json string and would lose text
+- the results view keeps the scroll position and the selection while it updates; its older scroll test never scrolled, because a text view outside a window does not grow, and now runs in a window
+- the log says when the first part of an answer was shown, and the measuring script reports the time to the first text
+- version bump: 0.24.1 to 0.25.0 (MINOR - streamed answers)
+
 ### 2026-12-27 (v0.24.1, answers in reading order)
 
 - the answer schema lists its fields in reading order: result, senses, reliability, and inside a term's sense the label, the translation, then the definition; a passage keeps label, summary, translation

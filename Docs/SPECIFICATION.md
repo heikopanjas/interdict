@@ -93,6 +93,7 @@ With context, the model should choose the sense that fits the sentence and expla
 
 ### Concurrency and storage
 
+- Answers stream in from both providers, and the window shows them as they arrive. A term appears field by field, a passage flows. The scroll position and a selection stay while the text grows. COPY links and the reliability line appear once the answer is complete. An answer that breaks off is replaced by the error state.
 - A new lookup supersedes the previous one. Cancel pending work when it is superseded or the lookup window closes. Before updating the UI, check that the result belongs to the active lookup. An error in one task leaves the other task free to finish.
 - Store application preferences in `UserDefaults`. Use the package's shortcut persistence and macOS as the source of truth for login registration. Store each provider's API key as its own item in the macOS Keychain.
 - Keep inputs and results in memory for the current session. Keep keys, selected text, context, and raw provider responses out of logs, project files, and test fixtures. Each lookup stays with the providers chosen for it.
@@ -130,6 +131,7 @@ xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform
 | Claude selected for both tasks | One HTTP request per lookup. `yield` shows up to three senses, each with its translation and explanation. |
 | OpenAI model chosen for terms | One request to that model per term lookup. Each translation is grouped with its own definition. |
 | Provider fails or finds no match | The section shows the error or no-match state. The chosen models remain in effect. |
+| Long passage | The summary and then the translation appear while the answer is still arriving. Scrolling and selecting work meanwhile. |
 | Two rapid lookups | A late result from the first lookup cannot overwrite the second. |
 | Change preferences and relaunch | Model and language settings persist. Each API key can be retrieved from the Keychain, replaced, and removed. |
 | Update found by a scheduled check | Sparkle shows it when it can show it in focus. Otherwise a notification announces it, and a click opens Sparkle's update window in front. Permission for notifications is asked only when the first update is announced. |

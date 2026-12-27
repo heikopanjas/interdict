@@ -45,6 +45,7 @@ struct ClaudeRequestBuilderTests {
         let body = try self.builder.request(for: self.query(), model: "claude-haiku-5-5", apiKey: "key").jsonBody
         #expect(body["model"] as? String == "claude-haiku-5-5")
         #expect(body["max_tokens"] as? Int == 16_384)
+        #expect(body["stream"] as? Bool == true)
         #expect(body["system"] as? String == LookupPrompt.system)
         let outputConfig = try #require(body["output_config"] as? [String: Any])
         #expect(outputConfig["effort"] as? String == "low")

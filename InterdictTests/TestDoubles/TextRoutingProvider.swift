@@ -10,10 +10,10 @@ final class TextRoutingProvider: LookupProvider {
         self.routes = routes
     }
 
-    func lookup(_ query: ProviderQuery) async throws(LookupError) -> ProviderOutcome {
+    func lookup(_ query: ProviderQuery, onPartial: @Sendable (PartialAnswer) -> Void) async throws(LookupError) -> ProviderOutcome {
         guard let provider = self.routes[query.text] else {
             throw LookupError.requestFailed
         }
-        return try await provider.lookup(query)
+        return try await provider.lookup(query, onPartial: onPartial)
     }
 }

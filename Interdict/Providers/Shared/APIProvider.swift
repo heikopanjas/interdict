@@ -14,7 +14,7 @@ internal struct APIProvider: LookupProvider, ModelListing {
         return self.api.defaultModel
     }
 
-    internal func lookup(_ query: ProviderQuery) async throws(LookupError) -> ProviderOutcome {
+    internal func lookup(_ query: ProviderQuery, onPartial: @Sendable (PartialAnswer) -> Void) async throws(LookupError) -> ProviderOutcome {
         if query.text.count > self.api.maximumTextLength {
             throw LookupError.textTooLong(limit: self.api.maximumTextLength)
         }
@@ -24,15 +24,20 @@ internal struct APIProvider: LookupProvider, ModelListing {
             throw LookupError.modelNotSelected
         }
         let request = try self.api.lookupRequest(for: query, model: model, apiKey: apiKey)
+        let maximumSenses = AnswerParser.maximumSenses(for: query)
         let start = ContinuousClock.now
-        // Failed and cancelled requests are timed too.
+        var result = "failed"
         defer {
             let elapsed = start.duration(to: ContinuousClock.now).milliseconds
             DiagnosticLog.providers.notice(
-                "\(self.id.rawValue, privacy: .public) request: model \(model, privacy: .public), effort \(query.effort?.rawValue ?? "recommended", privacy: .public), \(query.textKind.rawValue, privacy: .public), \(query.text.count, privacy: .public) characters, \(elapsed, privacy: .public) ms"
+                "\(self.id.rawValue, privacy: .public) request: model \(model, privacy: .public), effort \(query.effort?.rawValue ?? "recommended", privacy: .public), \(query.textKind.rawValue, privacy: .public), \(query.text.count, privacy: .public) characters, \(elapsed, privacy: .public) ms, \(result, privacy: .public)"
             )
         }
-        return try self.api.outcome(from: try await self.send(request), query: query)
+        let answer = try await AnswerReader(api: self.api, http: self.http).answer(to: request) { text in
+            onPartial(PartialAnswer(text: text, maximumSenses: maximumSenses))
+        }
+        result = TokenUsage.diagnosticSummary(of: answer.usage)
+        return try AnswerParser.outcome(fromAnswerText: answer.text, query: query)
     }
 
     internal func models() async throws(LookupError) -> [ModelInfo] {
@@ -48,7 +53,6 @@ internal struct APIProvider: LookupProvider, ModelListing {
             (data, response) = try await self.http.data(for: request, delegate: nil)
         }
         catch {
-            // Cancellation also lands here. The coordinator drops results of cancelled lookups, so it is never shown.
             throw LookupError.networkUnavailable
         }
         guard let httpResponse = response as? HTTPURLResponse else {
