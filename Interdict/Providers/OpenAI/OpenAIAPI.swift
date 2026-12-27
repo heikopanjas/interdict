@@ -30,7 +30,7 @@ internal struct OpenAIAPI: ModelAPI {
     }
 
     internal func lookupRequest(for query: ProviderQuery, model: String, apiKey: String) throws(LookupError) -> URLRequest {
-        let body = JSONValue.object([
+        var body: [String: JSONValue] = [
             "model": .string(model),
             "instructions": .string(LookupPrompt.system),
             "input": .string(try LookupMessage.content(for: query)),
@@ -40,38 +40,52 @@ internal struct OpenAIAPI: ModelAPI {
                     "schema": AnswerSchema.schema(for: query.tasks, textKind: query.textKind)
                 ])
             ]),
-            "max_output_tokens": .integer(self.configuration.maxOutputTokens)
-        ])
-        return try BearerRequest.post(to: self.configuration.endpoint, apiKey: apiKey, timeout: self.configuration.timeout, body: body)
+            "max_output_tokens": .integer(self.configuration.maxOutputTokens),
+            "stream": .bool(true)
+        ]
+        if let effort = query.effort ?? OpenAIEffortTable.support(for: model).recommended {
+            body["reasoning"] = .object(["effort": .string(effort.rawValue)])
+        }
+        return try BearerRequest.post(to: self.configuration.endpoint, apiKey: apiKey, timeout: self.configuration.timeout, body: .object(body))
     }
 
-    internal func outcome(from data: Data, query: ProviderQuery) throws(LookupError) -> ProviderOutcome {
+    internal func event(from data: Data) throws(LookupError) -> AnswerEvent {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        let response: OpenAIResponse
-        do {
-            response = try decoder.decode(OpenAIResponse.self, from: data)
-        }
-        catch {
-            DiagnosticLog.providers.error("OpenAI response: not decodable, \(data.count, privacy: .public) bytes")
+        guard let event = try? decoder.decode(OpenAIStreamEvent.self, from: data) else {
             throw LookupError.unusableResponse
         }
-        DiagnosticLog.providers.notice("OpenAI response: status \(response.status ?? "none", privacy: .public)")
-        // Reasoning items come before the message, so the answer is in the message item, wherever it is.
-        let contents = response.output.filter { $0.type == "message" }.flatMap { $0.content ?? [] }
-        if contents.contains(where: { $0.refusal != nil }) == true {
-            throw LookupError.refused
+        switch event.type {
+            case "response.output_text.delta":
+                return .text(event.delta ?? "")
+            case "response.refusal.delta":
+                throw LookupError.refused
+            case "response.completed":
+                return .completed(event.response?.usage)
+            case "response.incomplete":
+                throw (event.response?.incompleteDetails?.reason == "max_output_tokens") ? LookupError.answerTooLong : LookupError.refused
+            case "response.failed":
+                throw Self.streamError(code: event.response?.error?.code)
+            case "error":
+                throw Self.streamError(code: event.code)
+            default:
+                return .ignored
         }
-        if response.status == "incomplete" {
-            throw (response.incompleteDetails?.reason == "max_output_tokens") ? LookupError.answerTooLong : LookupError.refused
+    }
+
+    /// Maps an error reported after the stream started with status 200.
+    private static func streamError(code: String?) -> LookupError {
+        DiagnosticLog.providers.error("OpenAI stream failed: \(code ?? "no code", privacy: .public)")
+        switch code {
+            case "insufficient_quota":
+                return .usageLimitReached
+            case "rate_limit_exceeded":
+                return .rateLimited(retryAfter: nil)
+            case "server_error":
+                return .temporarilyUnavailable
+            default:
+                return .unusableResponse
         }
-        guard response.status == "completed" else {
-            throw LookupError.unusableResponse
-        }
-        guard let text = contents.first(where: { $0.type == "output_text" })?.text else {
-            throw LookupError.unusableResponse
-        }
-        return try AnswerParser.outcome(fromAnswerText: text, query: query)
     }
 
     internal func error(status: Int, body: Data, retryAfter: String?) -> LookupError {
@@ -94,7 +108,7 @@ internal struct OpenAIAPI: ModelAPI {
         }
         let ids = Set(response.data.map(\.id))
         let models = response.data.filter { Self.isSuitable($0.id) == true && Self.isSnapshot($0.id, of: ids) == false }
-        return models.sorted { $0.created > $1.created }.map { ModelInfo(id: $0.id, name: $0.id) }
+        return models.sorted { $0.created > $1.created }.map { ModelInfo(id: $0.id, name: $0.id, effort: OpenAIEffortTable.support(for: $0.id)) }
     }
 
     /// GPT-4o, GPT-4.1, GPT-5 and later, and the o-series reasoning models answer with structured outputs.

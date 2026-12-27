@@ -19,8 +19,10 @@ struct JSONValueTests {
         }
     }
 
-    @Test func keysAreNamesOnly() {
-        #expect(JSONKey(stringValue: "text").intValue == nil)
-        #expect(JSONKey(intValue: 1) == nil)
+    @Test func orderedObjectsKeepTheirOrder() throws {
+        let value = JSONValue.orderedObject([
+            JSONMember(key: "b", value: .object(["d": .integer(1), "c": .array([])])), JSONMember(key: "a \"quoted\"", value: .string("x\n/"))
+        ])
+        #expect(String(decoding: try value.data(), as: UTF8.self) == #"{"b":{"c":[],"d":1},"a \"quoted\"":"x\n/"}"#)
     }
 }

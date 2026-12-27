@@ -10,16 +10,34 @@ internal struct LookupJob: Sendable {
             tasks: [.translate, .define], text: request.input.text, context: request.input.context, sourceLanguage: request.sourceLanguage,
             translationLanguage: request.translationLanguage, explanationLanguage: request.explanationLanguage)
         query.model = request.model.model
+        query.effort = request.model.effort
         return LookupJob(providerID: request.model.provider, provider: registry.provider(for: request.model.provider), query: query)
     }
 
-    /// Runs the job and turns its result into the section's final state.
-    internal func run() async -> SectionState {
+    /// Runs the job. Partial answers and the final state share one ordered stream, so a partial answer can never follow the final state.
+    /// The stream keeps only the newest step that has not been read, so a slow reader skips partial answers but never the final state.
+    /// Cancelling the reader cancels the request.
+    internal func progress() -> AsyncStream<LookupProgress> {
+        return AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let task = Task {
+                let state = await self.run { answer in
+                    continuation.yield(.partial(answer))
+                }
+                continuation.yield(.finished(state))
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in
+                task.cancel()
+            }
+        }
+    }
+
+    private func run(onPartial: @Sendable (PartialAnswer) -> Void) async -> SectionState {
         guard let provider = self.provider else {
             return .failed(.requestFailed)
         }
         do {
-            return .loaded(try await provider.lookup(self.query))
+            return .loaded(try await provider.lookup(self.query, onPartial: onPartial))
         }
         catch {
             return .failed(error)

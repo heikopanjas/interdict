@@ -20,8 +20,9 @@ internal struct ClaudeRequestBuilder: Sendable {
         return .object([
             "model": .string(model),
             "max_tokens": .integer(self.configuration.maxTokens),
+            "stream": .bool(true),
             "output_config": .object([
-                "effort": .string(self.configuration.effort),
+                "effort": .string((query.effort ?? self.configuration.effort).rawValue),
                 "format": .object(["type": .string("json_schema"), "schema": AnswerSchema.schema(for: query.tasks, textKind: query.textKind)])
             ]),
             "system": .string(LookupPrompt.system),

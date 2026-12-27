@@ -7,6 +7,8 @@ import Synchronization
 final class HTTPClientStub: HTTPClient {
     enum Reply: Sendable {
         case response(Data, status: Int, headers: [String: String])
+        /// A successful response whose connection breaks after these bytes.
+        case interrupted(Data)
         case failure(any Error & Sendable)
         case notHTTP
     }
@@ -22,6 +24,19 @@ final class HTTPClientStub: HTTPClient {
     }
 
     func data(for request: URLRequest, delegate: (any URLSessionTaskDelegate)?) async throws -> (Data, URLResponse) {
+        let (bytes, response) = try self.reply(to: request)
+        if let error = bytes.error {
+            throw error
+        }
+        return (bytes.data, response)
+    }
+
+    func lines(for request: URLRequest) async throws -> (any AsyncSequence<Data, any Error> & Sendable, URLResponse) {
+        let (bytes, response) = try self.reply(to: request)
+        return (LineSequence(bytes: bytes), response)
+    }
+
+    private func reply(to request: URLRequest) throws -> (ByteSequence, URLResponse) {
         let reply = self.state.withLock { state -> Reply in
             state.requests.append(request)
             if state.replies.count > 1 {
@@ -35,11 +50,16 @@ final class HTTPClientStub: HTTPClient {
                 guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers) else {
                     throw URLError(.badServerResponse)
                 }
-                return (data, response)
+                return (ByteSequence(data: data), response)
+            case .interrupted(let data):
+                guard let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil) else {
+                    throw URLError(.badServerResponse)
+                }
+                return (ByteSequence(data: data, error: URLError(.networkConnectionLost)), response)
             case .failure(let error):
                 throw error
             case .notHTTP:
-                return (Data(), URLResponse(url: url, mimeType: nil, expectedContentLength: 0, textEncodingName: nil))
+                return (ByteSequence(data: Data()), URLResponse(url: url, mimeType: nil, expectedContentLength: 0, textEncodingName: nil))
         }
     }
 }

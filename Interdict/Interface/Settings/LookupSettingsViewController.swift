@@ -45,24 +45,27 @@ internal final class LookupSettingsViewController: NSViewController, SettingsPan
             popUp.target = self
             popUp.action = action
             popUp.autoenablesItems = false
-            popUp.widthAnchor.constraint(equalToConstant: ModelPicker.providerWidth + 8 + ModelPicker.modelWidth).isActive = true
+            popUp.widthAnchor.constraint(equalToConstant: ModelPicker.width).isActive = true
         }
         let grid = SettingsLayout.grid([
             [SettingsLayout.label(String(localized: "Terms:")), self.termPicker.controls],
+            [SettingsLayout.label(String(localized: "Reasoning:")), self.termPicker.effortPopUp],
             [NSGridCell.emptyContentView, SettingsLayout.note(String(localized: "Translates a word or phrase and defines each sense."))],
             [SettingsLayout.label(String(localized: "Passages:")), self.passagePicker.controls],
+            [SettingsLayout.label(String(localized: "Reasoning:")), self.passagePicker.effortPopUp],
             [NSGridCell.emptyContentView, SettingsLayout.note(String(localized: "Summarizes longer text and translates it."))],
             [
                 NSGridCell.emptyContentView,
                 SettingsLayout.note(
-                    String(localized: "A provider needs a saved API key."))
+                    String(
+                        localized: "A provider needs a saved API key. More reasoning takes longer and may help with difficult text."))
             ],
             [SettingsLayout.label(String(localized: "Source Language:")), self.sourceLanguagePopUp],
             [SettingsLayout.label(String(localized: "Translate Into:")), self.translationLanguagePopUp],
             [SettingsLayout.label(String(localized: "Explain In:")), self.explanationLanguagePopUp]
         ])
-        SettingsLayout.startGroup(at: 2, in: grid)
-        SettingsLayout.startGroup(at: 5, in: grid)
+        SettingsLayout.startGroup(at: 3, in: grid)
+        SettingsLayout.startGroup(at: 7, in: grid)
         self.view = SettingsLayout.container(for: grid)
         self.refresh()
         self.reloadModels()

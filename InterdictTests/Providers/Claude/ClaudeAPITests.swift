@@ -21,7 +21,9 @@ struct ClaudeAPITests {
             capabilities["structured_outputs"] = ["supported": structuredOutputs]
         }
         if let lowEffort = lowEffort {
-            capabilities["effort"] = ["supported": lowEffort, "low": ["supported": lowEffort]]
+            capabilities["effort"] = [
+                "supported": lowEffort, "low": ["supported": lowEffort], "medium": ["supported": false], "high": ["supported": true]
+            ]
         }
         return ["id": id, "display_name": id.uppercased(), "type": "model", "capabilities": capabilities]
     }
@@ -37,7 +39,12 @@ struct ClaudeAPITests {
             ],
             "has_more": false
         ])
-        #expect(try self.api.models(from: data) == [ModelInfo(id: "claude-opus-5-5", name: "CLAUDE-OPUS-5-5")])
+        #expect(
+            try self.api.models(from: data)
+                == [
+                    ModelInfo(
+                        id: "claude-opus-5-5", name: "CLAUDE-OPUS-5-5", effort: EffortSupport(levels: [.low, .high], recommended: .low))
+                ])
         #expect(throws: LookupError.unusableResponse) {
             try self.api.models(from: Data())
         }

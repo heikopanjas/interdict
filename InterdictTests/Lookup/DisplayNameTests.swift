@@ -27,7 +27,11 @@ struct DisplayNameTests {
             ])
     }
 
+    @Test func effortsHaveNames() {
+        #expect(ReasoningEffort.allCases.map(\.displayName) == ["None", "Low", "Medium", "High"])
+    }
+
     @Test func providersHaveNames() {
-        #expect(ProviderID.allCases.map(\.displayName) == ["Claude", "OpenAI", "Mistral"])
+        #expect(ProviderID.allCases.map(\.displayName) == ["Claude", "OpenAI"])
     }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import Synchronization
 import Testing
 
 @testable import Interdict
@@ -31,8 +32,8 @@ struct APIProviderTests {
     }
 
     @Test func providerTakesItsAPIsID() {
-        let provider = self.provider(HTTPClientStub(replies: [.notHTTP]), api: MistralAPI(configuration: .standard))
-        #expect(provider.id == .mistral)
+        let provider = self.provider(HTTPClientStub(replies: [.notHTTP]), api: OpenAIAPI(configuration: .standard))
+        #expect(provider.id == .openAI)
         #expect(provider.defaultModel == "")
         #expect(self.provider(HTTPClientStub(replies: [.notHTTP])).defaultModel == "claude-haiku-5-5")
     }
@@ -40,7 +41,7 @@ struct APIProviderTests {
     @Test func combinedLookupMakesOneRequestWithTheStoredKeyAndTheDefaultModel() async throws {
         self.storeKey("sk-ant-api03-test")
         let http = HTTPClientStub(replies: [.response(ClaudeFixtures.paired, status: 200, headers: [:])])
-        let outcome = try await self.provider(http).lookup(Self.query)
+        let outcome = try await self.provider(http).lookup(Self.query) { _ in }
         #expect(http.requests.count == 1)
         #expect(http.requests.first?.value(forHTTPHeaderField: "x-api-key") == "sk-ant-api03-test")
         #expect(http.requests.first?.jsonBody["model"] as? String == "claude-haiku-5-5")
@@ -54,7 +55,7 @@ struct APIProviderTests {
     @Test func lookupAsksTheChosenModel() async throws {
         self.storeKey("sk-ant-api03-test")
         let http = HTTPClientStub(replies: [.response(ClaudeFixtures.paired, status: 200, headers: [:])])
-        _ = try await self.provider(http).lookup(Self.query(model: "claude-opus-5-5"))
+        _ = try await self.provider(http).lookup(Self.query(model: "claude-opus-5-5")) { _ in }
         #expect(http.requests.first?.jsonBody["model"] as? String == "claude-opus-5-5")
     }
 
@@ -62,7 +63,7 @@ struct APIProviderTests {
         self.storeKey("sk-test")
         let http = HTTPClientStub(replies: [.notHTTP])
         await #expect(throws: LookupError.modelNotSelected) {
-            try await self.provider(http, api: OpenAIAPI(configuration: .standard)).lookup(Self.query)
+            try await self.provider(http, api: OpenAIAPI(configuration: .standard)).lookup(Self.query) { _ in }
         }
         #expect(http.requests.isEmpty == true)
     }
@@ -72,7 +73,7 @@ struct APIProviderTests {
         let http = HTTPClientStub(replies: [.notHTTP])
         let query = Self.query(model: "", text: String(repeating: "a", count: ClaudeConfiguration.standard.maximumTextLength + 1))
         await #expect(throws: LookupError.textTooLong(limit: 12_000)) {
-            try await self.provider(http).lookup(query)
+            try await self.provider(http).lookup(query) { _ in }
         }
         #expect(http.requests.isEmpty == true)
     }
@@ -81,14 +82,14 @@ struct APIProviderTests {
         self.storeKey("sk-ant-api03-test")
         let http = HTTPClientStub(replies: [.response(ClaudeFixtures.paired, status: 200, headers: [:])])
         let query = Self.query(model: "", text: String(repeating: "a", count: ClaudeConfiguration.standard.maximumTextLength))
-        _ = try await self.provider(http).lookup(query)
+        _ = try await self.provider(http).lookup(query) { _ in }
         #expect(http.requests.count == 1)
     }
 
     @Test func missingKeySendsNothing() async {
         let http = HTTPClientStub(replies: [.notHTTP])
         await #expect(throws: LookupError.missingAPIKey) {
-            try await self.provider(http).lookup(Self.query)
+            try await self.provider(http).lookup(Self.query) { _ in }
         }
         await #expect(throws: LookupError.missingAPIKey) {
             try await self.provider(http).models()
@@ -101,7 +102,7 @@ struct APIProviderTests {
         self.storeKey(key)
         let http = HTTPClientStub(replies: [.notHTTP])
         await #expect(throws: error) {
-            try await self.provider(http).lookup(Self.query)
+            try await self.provider(http).lookup(Self.query) { _ in }
         }
         #expect(http.requests.isEmpty == true)
     }
@@ -109,7 +110,7 @@ struct APIProviderTests {
     @Test func unreadableKeychainIsReported() async {
         self.keychain.copyStatus = errSecMissingEntitlement
         await #expect(throws: LookupError.keychainUnavailable) {
-            try await self.provider(HTTPClientStub(replies: [.notHTTP])).lookup(Self.query)
+            try await self.provider(HTTPClientStub(replies: [.notHTTP])).lookup(Self.query) { _ in }
         }
     }
 
@@ -121,7 +122,38 @@ struct APIProviderTests {
     func failuresAreMapped(reply: HTTPClientStub.Reply, error: LookupError) async {
         self.storeKey("sk-ant-api03-test")
         await #expect(throws: error) {
-            try await self.provider(HTTPClientStub(replies: [reply])).lookup(Self.query)
+            try await self.provider(HTTPClientStub(replies: [reply])).lookup(Self.query) { _ in }
+        }
+    }
+
+    @Test func partialAnswersGrowUntilTheOutcome() async throws {
+        self.storeKey("sk-ant-api03-test")
+        let http = HTTPClientStub(replies: [.response(ClaudeFixtures.paired, status: 200, headers: [:])])
+        let partials = Mutex<[PartialAnswer]>([])
+        let outcome = try await self.provider(http).lookup(Self.query) { partial in
+            partials.withLock { $0.append(partial) }
+        }
+        let received = partials.withLock { $0 }
+        #expect(received.count > 10)
+        #expect(zip(received, received.dropFirst()).allSatisfy { $1.text.hasPrefix($0.text) } == true)
+        #expect(received.allSatisfy { $0.maximumSenses == 3 } == true)
+        let last = try #require(received.last)
+        #expect(outcome == .senses(last.senses, reliability: 90))
+    }
+
+    @Test func brokenConnectionsFailTheLookup() async {
+        self.storeKey("sk-ant-api03-test")
+        let http = HTTPClientStub(replies: [.interrupted(StreamFixtures.events(ClaudeFixtures.events(answer: "{\"result\"")))])
+        await #expect(throws: LookupError.networkUnavailable) {
+            try await self.provider(http).lookup(Self.query) { _ in }
+        }
+    }
+
+    @Test(arguments: [(HTTPClientStub.Reply.failure(URLError(.timedOut)), LookupError.networkUnavailable), (.notHTTP, .unusableResponse)])
+    func modelListsWithoutAResponseAreMapped(reply: HTTPClientStub.Reply, error: LookupError) async {
+        self.storeKey("sk-ant-api03-test")
+        await #expect(throws: error) {
+            try await self.provider(HTTPClientStub(replies: [reply])).models()
         }
     }
 
@@ -129,7 +161,8 @@ struct APIProviderTests {
         self.storeKey("sk-ant-api03-test")
         let http = HTTPClientStub(replies: [.response(Self.claudeModels, status: 200, headers: [:])])
         let models = try await self.provider(http).models()
-        #expect(models == [ModelInfo(id: "claude-haiku-5-5", name: "Claude Haiku 5.5")])
+        let effort = EffortSupport(levels: [.low], recommended: .low)
+        #expect(models == [ModelInfo(id: "claude-haiku-5-5", name: "Claude Haiku 5.5", effort: effort)])
         #expect(http.requests.first?.url?.absoluteString == "https://api.anthropic.com/v1/models?limit=1000")
         #expect(http.requests.first?.value(forHTTPHeaderField: "x-api-key") == "sk-ant-api03-test")
     }

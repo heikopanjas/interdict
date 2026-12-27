@@ -4,6 +4,72 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-27 (v0.25.0, streamed answers)
+
+- answers from claude and openai stream in and show as they arrive: terms field by field, passages flowing; copy links and the reliability line appear once the answer is complete
+- rationale: measured lookups spend most of their time writing the answer, so showing it early shortens the felt wait the most
+- partial answers are for display only; the final result still comes from the complete text through the strict parser, and a stream that ends without its completion event is an error
+- partial answers and the final state share one ordered stream, so a late partial answer cannot replace the final one; the window updates at most every 50 milliseconds and always gets the newest text
+- response lines are split at line feeds only, because foundation's line reader also splits at unicode line separators inside a json string and would lose text
+- the results view keeps the scroll position and the selection while it updates; its older scroll test never scrolled, because a text view outside a window does not grow, and now runs in a window
+- the log says when the first part of an answer was shown, and the measuring script reports the time to the first text
+- version bump: 0.24.1 to 0.25.0 (MINOR - streamed answers)
+
+### 2026-12-27 (v0.24.1, answers in reading order)
+
+- the answer schema lists its fields in reading order: result, senses, reliability, and inside a term's sense the label, the translation, then the definition; a passage keeps label, summary, translation
+- rationale: models write an answer in the order of its schema, which was alphabetical, so a term's translation came last; this prepares streaming, where the translation can then show first
+- the model now rates its answer after writing it instead of before, so reliability scores may shift
+- jsonvalue writes objects itself, because jsonencoder guarantees no order; the rest of each request stays byte for byte the same
+- the changed schema has to be compiled once by each provider, so the first lookup after the update can take longer
+- version bump: 0.24.0 to 0.24.1 (PATCH - internal change)
+
+### 2026-12-27 (v0.24.0, reasoning effort setting)
+
+- the lookup tab has a reasoning menu below the term model and below the passage model: recommended, with the level for the chosen model in brackets, or one of the levels the model accepts among none, low, medium, and high
+- rationale: low effort is the quicker default, but a user may accept a longer wait for difficult text
+- recommended is stored as nothing, so an improved recommendation reaches everyone who never chose a level; choosing another model returns to its recommended level, because levels are not comparable between models
+- claude reports the levels of each model in its model list; openai does not, so a table by model family holds them, and unlisted models show model default and get no setting
+- gpt-5.1, gpt-5.2, and gpt-5.4 are now asked for none explicitly, which is their default anyway
+- xhigh and max are left out, because their reasoning counts toward the output limit and could run into the timeout
+- the log names the effort of each request, and the measuring script sets efforts through the same code as the app
+- version bump: 0.23.2 to 0.24.0 (MINOR - new setting)
+
+### 2026-12-27 (v0.23.2, low effort for openai)
+
+- openai models that reason at medium effort on their own are asked for low effort: o1, o3, o4, gpt-5 with mini and nano, gpt-5.5, gpt-5.6, and gpt-6
+- rationale: measured medians with gpt-6.1-terra fell from 4.0 to 2.9 seconds for yield and from 5.3 to 4.8 seconds for a 471-character passage; gpt-6-luna gained up to 0.3 seconds on terms and nothing on the passage; the printed answers showed no clear loss
+- turning reasoning off with none brought nothing clear beyond low on terra, and several gpt-6 models reject it, so it is not used
+- gpt-5.1 to 5.4 do not reason by default and stay as they are; unknown models such as a future gpt-7 get no setting, since one that rejects it would fail every lookup
+- claude without thinking was measured as well and gained nothing: haiku 5.5 at low effort used a median of zero thinking tokens
+- the measuring script now compares openai as in the app, which means low effort, with medium effort
+- version bump: 0.23.1 to 0.23.2 (PATCH - performance improvement)
+
+### 2026-12-27 (v0.23.1, lookup timing)
+
+- the log records each lookup request's model, text kind, character count, and duration, the output and thinking tokens of claude and openai, and how long capturing the selection took
+- scripts/measure-lookups.sh times real lookups with the app's own request code: claude as in the app and without thinking, and openai as in the app and at the efforts low and none, alternating in one run
+- rationale: this is step 1 of making lookups faster; later changes are judged against measured times, and alternating variants in one run is more reliable than comparing runs hours apart
+- the app itself still sends the same requests; claude without thinking exists only in the script until its answers have been compared
+- missing token counts read as unknown and never fail a lookup
+- version bump: 0.23.0 to 0.23.1 (PATCH - diagnostics only)
+
+### 2026-12-27 (v0.23.0, mistral removed)
+
+- mistral is no longer a provider: its adapter, key row, keychain configuration, and tests are gone, leaving claude and openai
+- rationale: support for openai-compatible apis comes later and will include mistral, so a separate adapter is not worth keeping
+- a stored mistral model choice falls back to claude haiku 5.5, like every choice of a removed provider
+- a stored mistral key stays in the keychain, unread; remove it in settings before updating to be rid of it
+- the message for a missing model choice now reads choose a model for openai in settings, because the old wording needed a different article for openai
+- version bump: 0.22.3 to 0.23.0 (MINOR - removed provider, as for the dictionary in 0.13.0)
+
+### 2026-12-27 (v0.22.3, capitalized docs and scripts folders)
+
+- docs/ became Docs/ and scripts/ became Scripts/, renamed with git mv through a temporary name, because the file system ignores case
+- build.sh, both workflows, AGENTS.md, the plan, and the script usage comments point to the new paths; older entries in this log keep the old ones
+- rationale: requested by the user; the names now match the capitalized Interdict and InterdictTests folders
+- version bump: 0.22.2 to 0.22.3 (PATCH - internal restructuring)
+
 ### 2026-12-20 (v0.22.2, placeholder in the source language 14:35)
 
 - the input field's placeholder says word or phrase in the source language instead of the translation language, and in english while the source is any language

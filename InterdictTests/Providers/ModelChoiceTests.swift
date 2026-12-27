@@ -4,8 +4,8 @@ import Testing
 
 struct ModelChoiceTests {
     @Test func storageValueRoundTrips() {
-        let choice = ModelChoice(provider: .mistral, model: "mistral-small:latest")
-        #expect(choice.storageValue == "mistral:mistral-small:latest")
+        let choice = ModelChoice(provider: .openAI, model: "ft:gpt-test:latest")
+        #expect(choice.storageValue == "openai:ft:gpt-test:latest")
         #expect(ModelChoice(storageValue: choice.storageValue) == choice)
     }
 

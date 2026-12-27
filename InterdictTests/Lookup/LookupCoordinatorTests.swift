@@ -60,4 +60,50 @@ struct LookupCoordinatorTests {
         #expect(changes == 1)
         #expect(coordinator.state?.sections.first?.state == .loading)
     }
+
+    static let partial = PartialAnswer(text: #"{"result":"found","senses":[{"sense":"finance","translation":"Ren"#, maximumSenses: 3)
+    static let partialSenses = [Sense(label: "finance", translation: "Ren", explanation: nil)]
+
+    /// Starts a lookup whose partial answer shows while the outcome waits at the gate.
+    func streaming(_ provider: any LookupProvider) async -> (LookupCoordinator, Task<Void, Never>) {
+        let coordinator = LookupCoordinator(registry: ProviderRegistry(providers: [provider]), updateInterval: .zero)
+        let (changes, continuation) = AsyncStream.makeStream(of: LookupState.self)
+        coordinator.onChange = { continuation.yield($0) }
+        let task = coordinator.start(.testing())
+        for await state in changes where state.sections.first?.state == .streaming(Self.partialSenses) {
+            break
+        }
+        return (coordinator, task)
+    }
+
+    @Test func partialAnswersShowBeforeTheFinalState() async {
+        let claude = GatedProvider(id: .claude, outcome: Self.senses, partial: Self.partial)
+        let (coordinator, task) = await self.streaming(claude)
+        #expect(coordinator.state?.sections.first?.state == .streaming(Self.partialSenses))
+        claude.open()
+        await task.value
+        #expect(coordinator.state?.sections.first?.state == .loaded(Self.senses))
+    }
+
+    @Test func aNewLookupReplacesAPartialAnswer() async {
+        let claude = GatedProvider(id: .claude, outcome: Self.senses, partial: Self.partial)
+        let (coordinator, task) = await self.streaming(claude)
+        coordinator.start(.testing(text: "bond"))
+        #expect(coordinator.state?.sections.first?.state == .loading)
+        coordinator.cancel()
+        claude.open()
+        await task.value
+        #expect(coordinator.state?.request == .testing(text: "bond"))
+        #expect(coordinator.state?.sections.first?.state == .loading)
+    }
+
+    @Test func partialAnswersWithNothingNewAreSkipped() async {
+        let empty = PartialAnswer(text: #"{"result":"#, maximumSenses: 3)
+        let coordinator = LookupCoordinator(
+            registry: ProviderRegistry(providers: [StubProvider(id: .claude, result: .success(Self.senses), partials: [empty])]))
+        var states: [SectionState?] = []
+        coordinator.onChange = { states.append($0.sections.first?.state) }
+        await coordinator.start(.testing()).value
+        #expect(states == [.loading, .loaded(Self.senses)])
+    }
 }

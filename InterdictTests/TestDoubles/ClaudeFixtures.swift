@@ -1,16 +1,30 @@
 import Foundation
 
-/// Hand-written Messages API responses in the documented shape. None is captured from a real response.
+/// Hand-written Messages API streams in the documented shape. None is captured from a real response.
 enum ClaudeFixtures {
+    /// A complete answer stream, with thinking before the text unless told otherwise.
     static func message(answer: String, stopReason: String = "end_turn", thinkingFirst: Bool = true) -> Data {
-        var content: [[String: Any]] = []
+        return StreamFixtures.events(Self.events(answer: answer, thinkingFirst: thinkingFirst) + [Self.end(stopReason), ["type": "message_stop"]])
+    }
+
+    /// The events up to the end of the text.
+    static func events(answer: String, thinkingFirst: Bool = true) -> [[String: Any]] {
+        var events: [[String: Any]] = [["type": "message_start", "message": ["id": "msg_test", "content": []]], ["type": "ping"]]
         if thinkingFirst == true {
-            content.append(["type": "thinking", "thinking": "", "signature": "signature"])
+            events.append(["type": "content_block_delta", "index": 0, "delta": ["type": "thinking_delta", "thinking": "Hm."]])
+            events.append(["type": "content_block_delta", "index": 0, "delta": ["type": "signature_delta", "signature": "signature"]])
         }
-        content.append(["type": "text", "text": answer])
-        return Self.json([
-            "id": "msg_test", "type": "message", "role": "assistant", "model": "claude-haiku-5-5", "content": content, "stop_reason": stopReason
-        ])
+        for piece in StreamFixtures.pieces(of: answer) {
+            events.append(["type": "content_block_delta", "index": 1, "delta": ["type": "text_delta", "text": piece]])
+        }
+        return events
+    }
+
+    static func end(_ stopReason: String) -> [String: Any] {
+        return [
+            "type": "message_delta", "delta": ["stop_reason": stopReason],
+            "usage": ["output_tokens": 321, "output_tokens_details": ["thinking_tokens": 200]]
+        ]
     }
 
     static func answer(result: String = "found", reliability: Int = 90, senses: [[String: String]]) -> String {

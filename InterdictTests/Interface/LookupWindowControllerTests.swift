@@ -52,6 +52,27 @@ struct LookupWindowControllerTests {
         #expect(controller.window.isVisible == true)
     }
 
+    @Test(.timeLimit(.minutes(1))) func arrivingAnswersShowBeforeTheyAreComplete() async throws {
+        let outcome = ProviderOutcome.senses([Sense(label: "finance", translation: "Rendite", explanation: "Ertrag")], reliability: 90)
+        let claude = GatedProvider(id: .claude, outcome: outcome, partial: LookupCoordinatorTests.partial)
+        self.test.providers = [claude]
+        let controller = self.test.makeLookupWindow()
+        defer { controller.window.close() }
+        let task = try #require(controller.lookUp("yield"))
+        while controller.resultsView.string.contains("Ren") == false {
+            await Task.yield()
+        }
+        #expect(controller.resultsView.string == "TRANSLATION AND DEFINITION\n1\tRen\n")
+        claude.open()
+        await task.value
+        #expect(controller.resultsView.string.hasPrefix("TRANSLATION AND DEFINITION  •  COPY\n1\tRendite\n\tErtrag\n") == true)
+        // The updated text is styled like one that was shown at once.
+        let updated = NSAttributedString(attributedString: controller.resultsView.attributedString())
+        let state = try #require(controller.coordinator.state)
+        #expect(updated.string == ResultsFormatter(typography: controller.typography).format(state).string)
+        #expect(updated.lengthOfCommonStart(with: ResultsFormatter(typography: controller.typography).format(state)) == updated.length)
+    }
+
     @Test func longTextIsShortenedOnScreenButLookedUpInFull() async throws {
         let claude = StubProvider(id: .claude, result: .success(.noMatch))
         self.test.providers = [claude]

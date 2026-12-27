@@ -1,6 +1,6 @@
 import Foundation
 
-/// Maps failed OpenAI and Mistral calls to lookup errors. An exhausted OpenAI quota arrives as a 429 with the code
+/// Maps failed calls to APIs with bearer keys, such as OpenAI, to lookup errors. An exhausted OpenAI quota arrives as a 429 with the code
 /// "insufficient_quota", which retrying cannot fix.
 internal enum BearerAPIErrorMapper {
     private struct ErrorResponse: Decodable {

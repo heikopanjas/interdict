@@ -45,6 +45,7 @@ struct ClaudeRequestBuilderTests {
         let body = try self.builder.request(for: self.query(), model: "claude-haiku-5-5", apiKey: "key").jsonBody
         #expect(body["model"] as? String == "claude-haiku-5-5")
         #expect(body["max_tokens"] as? Int == 16_384)
+        #expect(body["stream"] as? Bool == true)
         #expect(body["system"] as? String == LookupPrompt.system)
         let outputConfig = try #require(body["output_config"] as? [String: Any])
         #expect(outputConfig["effort"] as? String == "low")
@@ -84,7 +85,7 @@ struct ClaudeRequestBuilderTests {
 
     @Test func invalidEndpointFailsTheRequest() {
         let configuration = ClaudeConfiguration(
-            endpoint: "", modelsEndpoint: "", model: "m", apiVersion: "v", maxTokens: 1, effort: "low", timeout: 1, maximumTextLength: 10)
+            endpoint: "", modelsEndpoint: "", model: "m", apiVersion: "v", maxTokens: 1, effort: .low, timeout: 1, maximumTextLength: 10)
         let builder = ClaudeRequestBuilder(configuration: configuration)
         #expect(throws: LookupError.requestFailed) {
             try builder.request(for: self.query(), model: "claude-haiku-5-5", apiKey: "key")
@@ -92,6 +93,13 @@ struct ClaudeRequestBuilderTests {
         #expect(throws: LookupError.requestFailed) {
             try builder.modelsRequest(apiKey: "key")
         }
+    }
+
+    @Test func chosenEffortReplacesTheRecommendedOne() throws {
+        var query = self.query()
+        query.effort = .high
+        let body = try self.builder.request(for: query, model: "claude-haiku-5-5", apiKey: "key").jsonBody
+        #expect((body["output_config"] as? [String: Any])?["effort"] as? String == "high")
     }
 
     @Test func bodyNamesTheChosenModel() throws {

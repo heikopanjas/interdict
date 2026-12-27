@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-27
 
 <!-- {preamble} -->
 
@@ -19,14 +19,14 @@ Interdict is a native macOS app that translates and explains selected text. The 
 Key features:
 
 - Global lookup shortcut, recorded by the user with the KeyboardShortcuts package
-- One model for terms (translation and definition) and one for passages (summary and translation), each chosen in two steps: a provider with a saved key, then one of its suitable models. With exactly one saved key, its provider is chosen automatically. `ModelCatalog` holds the lists, the key state, and the adjustment rules; `ModelPicker` is the two-menu control
+- One model for terms (translation and definition) and one for passages (summary and translation), each chosen in two steps: a provider with a saved key, then one of its suitable models. With exactly one saved key, its provider is chosen automatically. `ModelCatalog` holds the lists, the key state, and the adjustment rules; `ModelPicker` is the control with the provider, model, and reasoning menus
 - Every lookup is a single request to the chosen model, so each translation stays grouped with its definition or summary. Never split a lookup across providers again: separate requests broke the grouping
 - Manual input when no selection can be read
 - Dock app with a setting to hide the Dock icon, and an optional login item
 - The first launch opens Settings for the initial setup (`Preferences.hasLaunchedBefore`). Every later launch, at login or by hand, opens no window. A Dock click brings up the lookup window. Opening the running app again from Finder, Spotlight, or `open` opens Settings, where the user can also quit
 - Sixteen languages (Chinese (Simplified), Chinese (Traditional), Dutch, English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Swedish, Turkish, and Ukrainian), each a `Language` case whose raw value is its BCP 47 code, plus automatic source language detection (`SourceLanguage.automatic`, shown as Any Language). Word counts and input shortening use the system's word segmentation, so text without spaces, such as Chinese or Japanese, is measured in words too
 
-The full product requirements, acceptance cases, and implementation phases live in `docs/SPECIFICATION.md`. Read it before implementing a feature. The first release is for personal use.
+The full product requirements, acceptance cases, and implementation phases live in `Docs/SPECIFICATION.md`. Read it before implementing a feature. The first release is for personal use.
 
 ## Technology Stack
 
@@ -39,7 +39,7 @@ The full product requirements, acceptance cases, and implementation phases live 
 - **Build Tools:** Xcode and `xcodebuild`
 - **Package Manager:** Swift Package Manager, declared through XcodeGen
 - **Dependencies:** [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) by Sindre Sorhus, and [Sparkle](https://github.com/sparkle-project/Sparkle) 2.10.1 for automatic updates, both pinned with `exactVersion` in `project.yml`
-- **AI Providers:** Claude Messages API (initial model `claude-haiku-5-5`), OpenAI Responses API, Mistral chat completions. Users pick OpenAI and Mistral models from each provider's model list
+- **AI Providers:** Claude Messages API (initial model `claude-haiku-5-5`) and OpenAI Responses API. Users pick OpenAI models from its model list. Mistral was removed in 0.23.0 and will return through support for OpenAI-compatible APIs
 - **Testing Framework:** Swift Testing, in an XcodeGen unit-test bundle hosted by the app
 - **Formatting:** swift-format (`.swift-format`, 147-column lines, 4-space indent) and `.editorconfig`
 - **Version Control:** Git. Work happens on `develop` and `feature/**` branches. `main` receives releases only
@@ -114,7 +114,7 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 
 ### Development Guidelines
 
-- Implement from `docs/IMPLEMENTATION_PLAN.md`, step by step, using its definition of done. Treat `docs/SPECIFICATION.md` as the requirements source. Work through its three implementation phases in order: project and shell, selection and Claude, then the second definition provider
+- Implement from `Docs/IMPLEMENTATION_PLAN.md`, step by step, using its definition of done. Treat `Docs/SPECIFICATION.md` as the requirements source. Work through its three implementation phases in order: project and shell, selection and Claude, then the second definition provider
 - Change targets, schemes, packages, and build settings in `project.yml` only. `Interdict.xcodeproj` is generated output and stays out of Git
 - All build output goes to `.build/` in the project root, never to `~/Library/Developer/Xcode/DerivedData`. `project.yml` sets this with an `options.postGenCommand` that writes a per-user `WorkspaceSettings.xcsettings` with `DerivedDataLocationStyle` set to `WorkspaceRelativePath` and `DerivedDataCustomLocation` set to `.build`. Xcode builds read that file. A shared `xcshareddata` copy does not work, because `xcodebuild` ignores it. `build.sh` and CI also pass `-derivedDataPath .build` and an absolute `SYMROOT` of `<repository>/.build/Products`, because the user's global Xcode build-location preference would otherwise move the products directory. A relative `SYMROOT` resolves inside each Swift package checkout and breaks the package resource bundles:
 
@@ -135,7 +135,7 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 - Build styled text as `NSAttributedString` in pure, AppKit-light formatter types behind protocols, so tests can check fonts, paragraph styles, and attributes without rendering. Keep typographic values (fonts, sizes, spacing, indents) in one style definition instead of scattering them through views
 - Write every user-facing string with `String(localized:)` and keep it in `Localizable.xcstrings`. The development region is English. Adding a language means adding translations to the catalog, with no code changes. Never build UI text by concatenating localized fragments
 - The one exception is the input field's placeholder, "Word or phrase" in the source language, or in English for Any Language (`SourceLanguage.wordOrPhrase`). `Language.wordOrPhrase` holds it as a literal for each language, because the catalog follows the interface language. The window shows it again whenever the source language may have changed. The field's accessibility label stays localized. A new `Language` case needs its own placeholder text
-- The app icon is an eggshell white (#F0EAD6) rounded square with a black calligraphic capital I in Apple Chancery, placed by the letter's outline. `scripts/make-icon.swift` renders every `AppIcon` size into the asset catalog; change the artwork there and rerun it, never edit the PNGs by hand
+- The app icon is an eggshell white (#F0EAD6) rounded square with a black calligraphic capital I in Apple Chancery, placed by the letter's outline. `Scripts/make-icon.swift` renders every `AppIcon` size into the asset catalog; change the artwork there and rerun it, never edit the PNGs by hand
 - `.gitignore` excludes `.build/`, the generated `Interdict.xcodeproj/`, `.DS_Store`, and `.claude/settings.local.json`
 - Build the UI with AppKit. Interdict is a Dock app without a menu bar status item. Use the standard app menu (**About Interdict**, **New Lookup**, **Settings…**, **Quit Interdict**) and offer **Settings…** in the lookup window
 - There is no About panel. **About Interdict** opens the About tab of Settings (`AboutSettingsViewController`, the last tab), which shows the app details from `AppInfo` and the update controls
@@ -149,8 +149,14 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 - Reach system singletons (`URLSession.shared`, `UserDefaults.standard`, `SMAppService.mainApp`, `NSWorkspace.shared`, `NSPasteboard.general`, Keychain, and Accessibility calls) only inside thin adapters that conform to these protocols. All other code depends on the protocols
 - Test doubles (mocks, stubs, and spies) live in the test target and conform to the same protocols. Production code contains no test-only branches or flags
 - The explanation language is an `ExplanationLanguage`: `.sameAsTranslation` (stored as "translation", shown as Same as Translation, the default) or `.specific(Language)`. `LookupRequest.snapshot` resolves it against the translation language, so requests, providers, and formatters only ever see a concrete `Language`
-- The coordinator snapshots the input and the `ModelChoice` (provider plus model ID) for its text kind at the start of a lookup, and runs one `LookupJob` that asks for both tasks
+- The coordinator snapshots the input and the `ModelChoice` (provider, model ID, and effort) for its text kind at the start of a lookup, and runs one `LookupJob` that asks for both tasks
 - Model providers share one `APIProvider` that reads the key, picks the model, sends, and parses. Each vendor implements `ModelAPI` (requests, response envelope, error mapping, model list). Prompt, lookup message, answer schema, and answer parsing live in `Providers/Shared` and are the same for every vendor
+- Each model choice carries an optional `ReasoningEffort`; `nil` means the effort recommended for the model, and it is stored as nothing so later recommendations apply. `EffortSupport` holds a model's levels and its recommendation. Claude's levels come from its model list, OpenAI's from `OpenAIEffortTable`, because its list does not report them. Check a new OpenAI family on its model page before adding it there: several GPT-6 models reject `none`, and a rejected level fails every lookup. Unlisted models get no effort setting. `xhigh` and `max` are left out, since their reasoning counts toward the output limit and the timeout
+- Answers stream. `AnswerReader` sends the request and collects the text, and `ModelAPI.event(from:)` turns each vendor event into text, completed, or ignored, or throws. A stream that ends without its completion event is an error, even if its text is valid
+- Partial answers are for display only: `PartialAnswer` closes the unfinished JSON (`PartialJSON`) and decodes it leniently, and the final result always comes from the complete text through `AnswerParser`
+- `LookupJob.progress()` carries partial answers and the final state in one ordered stream that keeps only the newest unread step. Never deliver partial answers another way: a late one could replace the final state
+- Read response lines with `LineSequence`, never with `lines` of `URLSession.AsyncBytes`, which also splits at U+2028, U+2029, and U+0085 inside JSON strings
+- `ResultsTextView.show` starts a new text at its top; `update` replaces only what changed and keeps the scroll position and the selection. Copy links and the reliability line appear once the answer is complete
 - A new lookup cancels the previous one. Check that a result belongs to the active lookup before updating the UI
 - Run AppKit work and activation policy changes on the main actor. Bound the time spent waiting for the source app's accessibility response
 - Keep the Claude model ID in one constant. Request structured JSON through `output_config.format` and keep a valid no-match result separate from transport and decoding errors
@@ -182,12 +188,13 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - Maintain conventional commit message standards
 - Keep change history transparent through commit messages
 - Store each provider's API key in the macOS Keychain only, never in `UserDefaults`, project files, or test fixtures
-- Interdict keeps its own key item in the data protection keychain (`kSecUseDataProtectionKeychain`): a generic password with service `com.panjas.interdict`, account `claude-api-key`, `openai-api-key`, or `mistral-api-key` with a matching label such as "Interdict Claude API Key", access group `8J2G689FCZ.com.panjas.interdict`, and `kSecAttrAccessibleWhenUnlocked`. Keep these values in `KeychainConfiguration`, one static value per provider
+- Interdict keeps its own key item in the data protection keychain (`kSecUseDataProtectionKeychain`): a generic password with service `com.panjas.interdict`, account `claude-api-key` or `openai-api-key` with a matching label such as "Interdict Claude API Key", access group `8J2G689FCZ.com.panjas.interdict`, and `kSecAttrAccessibleWhenUnlocked`. Keep these values in `KeychainConfiguration`, one static value per provider
 - The item is not synchronizable for now. Access follows the access group entitlement instead of the app's signature, so Debug and Release builds read the same item without a prompt
 - The Keychain adapter talks to `SecItem` through a protocol, so tests run against a substitute and never need a signed build or the real keychain
 - Never show or log more than the last four characters of the key. Reject Claude subscription tokens (`sk-ant-oat…`) before sending a request, because the Messages API refuses them
 - Never log API keys, selected text, context sentences, or raw provider responses
 - `DiagnosticLog.selection` (subsystem `com.panjas.interdict`, category `selection`) records the steps of selection capture: Accessibility error codes, the selected range length, the result kind, and the copy fallback's outcome. Entries carry codes and booleans only. Read them with `/usr/bin/log show --last 10m --predicate 'subsystem == "com.panjas.interdict"'`
+- `DiagnosticLog.providers` (category `providers`) records each lookup request: provider, model ID, effort, text kind, character count, duration, and output and thinking tokens (`TokenUsage`), and when the first part of the answer was shown. The `selection` category also records how long capturing took before the request. Never add content to either
 - When no selection can be determined, the clipboard fallback (off by default) looks up the plain text already on the clipboard. It only reads, and it skips the case of missing Accessibility access
 - Safari ignores the synthetic ⌘C, so Safari selections reach Interdict through Accessibility or the clipboard fallback only
 - Synthetic ⌘C events carry the character "c" as well as the key code, because some apps, such as Ghostty, match shortcuts by character
@@ -197,6 +204,7 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - The lookup window has no context field. The lookup layers keep optional context support for future automatic context capture, and any context goes only to providers that support it
 - The input field is exactly two lines tall. While it is not being edited, longer text shows as the whole words that fit plus "…" (`TextTruncation`), and focus leaves the field so that version stays visible. A click restores the full text, and lookups always use the full text
 - `TextKind` classifies the input before the request: a line break or more than `TextKind.maximumTermWords` (8) words make a passage, which gets one sense with a translation and a summary. Everything shorter is a term, which gets up to three senses with translations and definitions. The request tells Claude the kind in `text_kind`
+- Models write an answer in the order of its schema, so `AnswerSchema` orders the fields for reading: `result`, `senses`, `reliability`, and inside a sense the label, then the texts in the order the window shows them. Properties use `JSONValue.orderedObject`; every other object stays sorted by key. Test the order on the encoded bytes
 - Claude's answer fields are named after their content: `translation` plus `definition` for a term, `translation` plus `summary` for a passage. The prompt says each field holds only its own text, with no heading or comment. A generic `explanation` field let Claude swap translation and summary
 - Claude requests use `max_tokens` 16,384 and a 120-second timeout. Text over `ClaudeConfiguration.maximumTextLength` (12,000 characters) is not sent and shows `textTooLong`, and an answer that stops at `max_tokens` shows `answerTooLong`. A 6,700-character passage used about 6,500 output tokens including thinking
 - A term shows one TRANSLATION AND DEFINITION label with numbered senses, each translation with its sense label and its definition right below, 4 points apart, and 16 points between senses. A passage shows labelled blocks, SUMMARY then TRANSLATION, neither numbered nor indented. Each label has its own COPY link
@@ -210,19 +218,20 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 
 **Quality gate: 100% test coverage.** A feature, a phase, or the app is not done while the coverage of the Interdict app target is below 100%. A change that lowers coverage is incomplete, whatever else it achieves. Every implementation plan must say how each new type gets covered, including the thin system adapters.
 
-Automated tests never need system permissions, network access, or an API key. The acceptance table in `docs/SPECIFICATION.md` lists what each phase must pass in addition to the coverage gate.
+Automated tests never need system permissions, network access, or an API key. The acceptance table in `Docs/SPECIFICATION.md` lists what each phase must pass in addition to the coverage gate.
 
 - Unit tests: a unit-test bundle in the shared **Interdict** scheme, written with Swift Testing (`@Test`, `#expect`, `#require`). Use parameterized tests for routing and outcome matrices, and the `.serialized` trait for tests that touch process-wide state. Test routing, combined versus parallel requests, partial failures, no-match results, and late results from superseded lookups with test providers and substitute selection sources
 - Integration tests: automated tests make no network calls and need no API key. Verify one live Claude call, the Dock modes, the login item, and selection capture in TextEdit by hand
 - Test coverage requirements: 100% line coverage of the Interdict app target, as reported by `xccov` from the test run's result bundle. The **Interdict** scheme gathers coverage for the app target (`gatherCoverageData` and `coverageTargets` in `project.yml`). Manual checks for acceptance cases come on top of the gate and never replace it
 - Testing framework: Swift Testing. Use XCTest only for UI automation or performance tests, which the spec does not require. Load the `swift-testing-pro` skill before writing tests
-- Commands: `./build.sh` builds Debug, and `./build.sh --test` runs the tests ad-hoc signed, then `swift-format lint --strict` and `scripts/coverage-gate.sh`. Both regenerate the project first. The spec's plain commands (`xcodegen generate`, then `xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform=macOS' build` and the same with `test`) must keep working too
+- Speed: `Scripts/measure-lookups.sh` times real lookups with the app's own requests and compares variants in one run, such as Claude with and without thinking. It sends billed requests with the user's key, so only the user runs it. Judge a speed change by its numbers and by the answers it prints. A variant stays in the script until the user decides to adopt it in the app
+- Commands: `./build.sh` builds Debug, and `./build.sh --test` runs the tests ad-hoc signed, then `swift-format lint --strict` and `Scripts/coverage-gate.sh`. Both regenerate the project first. The spec's plain commands (`xcodegen generate`, then `xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform=macOS' build` and the same with `test`) must keep working too
 
 ### Documentation
 
 - Code comments: `///` doc comments on types and members whose purpose is not obvious from the name. swift-format validates them. Comment the reason behind non-obvious code, not what it does
 - API documentation: no public API. Doc comments in the source are enough
-- Specification: update `docs/SPECIFICATION.md` when a requirement changes, and log the change in `UPDATES.md`
+- Specification: update `Docs/SPECIFICATION.md` when a requirement changes, and log the change in `UPDATES.md`
 - README updates: no README yet. Add one when the build and setup steps need explaining to someone else
 - Changelog: maintained in `UPDATES.md` (see the `recent-updates` skill)
 
@@ -238,7 +247,7 @@ Load the `swift-build-commands` skill when building or running the project.
 ## Commit Protocol
 
 - **NEVER commit automatically** — always wait for explicit user confirmation
-- Standing permission from the user: while executing `docs/IMPLEMENTATION_PLAN.md`, commit at the end of each completed phase, after `./build.sh --test` passes, using the `git-workflow` skill. Any other commit still needs confirmation
+- Standing permission from the user: while executing `Docs/IMPLEMENTATION_PLAN.md`, commit at the end of each completed phase, after `./build.sh --test` passes, using the `git-workflow` skill. Any other commit still needs confirmation
 - Stage changes, write a conventional commits message (max 50-char subject, 72-char body lines), then commit
 - Load the `git-workflow` skill for the full message format, character limits, and examples before committing
 - Never add co-authorship trailers or any attribution naming an AI coding agent to commit messages

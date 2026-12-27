@@ -4,7 +4,6 @@ import Foundation
 internal enum ProviderID: String, CaseIterable, Sendable {
     case claude
     case openAI = "openai"
-    case mistral
 
     /// The name used in messages and Settings.
     internal var displayName: String {
@@ -13,8 +12,6 @@ internal enum ProviderID: String, CaseIterable, Sendable {
                 return String(localized: "Claude")
             case .openAI:
                 return String(localized: "OpenAI")
-            case .mistral:
-                return String(localized: "Mistral")
         }
     }
 }

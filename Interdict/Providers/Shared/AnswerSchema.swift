@@ -1,26 +1,20 @@
-/// The JSON schema of Claude's answer, for structured outputs. Each sense carries only the fields of the requested tasks, named after
+/// The JSON schema of the model's answer, for structured outputs. Each sense carries only the fields of the requested tasks, named after
 /// what they hold: a term gets a "definition", a passage a "summary". A generic name let Claude put the translation in the wrong field.
+///
+/// Models write the fields in the order of the schema, so the order decides what the user can read first. The sense label comes first,
+/// because it commits the model to a meaning before it translates. The other fields follow in the order the window shows them, and the
+/// reliability comes last, when the answer it rates is written.
 internal enum AnswerSchema {
     internal static func schema(for tasks: Set<LookupTask>, textKind: TextKind) -> JSONValue {
-        var senseProperties: [String: JSONValue] = ["sense": Self.stringType]
-        var senseRequired: [JSONValue] = [.string("sense")]
-        if tasks.contains(.translate) == true {
-            senseProperties["translation"] = Self.stringType
-            senseRequired.append(.string("translation"))
-        }
-        if tasks.contains(.define) == true {
-            let field = Self.definitionField(for: textKind)
-            senseProperties[field] = Self.stringType
-            senseRequired.append(.string(field))
-        }
-        let sense = Self.object(properties: senseProperties, required: senseRequired)
-        return Self.object(
-            properties: [
-                "result": .object(["type": .string("string"), "enum": .array([.string("found"), .string("no_match")])]),
-                "reliability": .object(["type": .string("integer")]),
-                "senses": .object(["type": .string("array"), "items": sense])
-            ],
-            required: [.string("result"), .string("reliability"), .string("senses")])
+        let translation = (tasks.contains(.translate) == true) ? ["translation"] : []
+        let explanation = (tasks.contains(.define) == true) ? [Self.definitionField(for: textKind)] : []
+        let fields = ["sense"] + ((textKind == .term) ? translation + explanation : explanation + translation)
+        let sense = Self.object(fields.map { JSONMember(key: $0, value: .object(["type": .string("string")])) })
+        return Self.object([
+            JSONMember(key: "result", value: .object(["type": .string("string"), "enum": .array([.string("found"), .string("no_match")])])),
+            JSONMember(key: "senses", value: .object(["type": .string("array"), "items": sense])),
+            JSONMember(key: "reliability", value: .object(["type": .string("integer")]))
+        ])
     }
 
     /// The field that holds the definition of a term or the summary of a passage.
@@ -33,13 +27,12 @@ internal enum AnswerSchema {
         }
     }
 
-    private static let stringType = JSONValue.object(["type": .string("string")])
-
-    private static func object(properties: [String: JSONValue], required: [JSONValue]) -> JSONValue {
+    /// An object that requires all its properties, in their order.
+    private static func object(_ properties: [JSONMember]) -> JSONValue {
         return .object([
             "type": .string("object"),
-            "properties": .object(properties),
-            "required": .array(required),
+            "properties": .orderedObject(properties),
+            "required": .array(properties.map { .string($0.key) }),
             "additionalProperties": .bool(false)
         ])
     }

@@ -1,44 +1,25 @@
 import Foundation
 
-/// Hand-written OpenAI and Mistral responses in the documented shapes. None is captured from a real response.
+/// Hand-written OpenAI streams in the documented shape. None is captured from a real response.
 enum APIFixtures {
     static let answer = ClaudeFixtures.answer(senses: [ClaudeFixtures.finance])
 
-    static func openAI(status: String?, output: [[String: Any]], incompleteReason: String? = nil) -> Data {
-        var object: [String: Any] = ["id": "resp_test", "object": "response", "output": output]
-        if let status = status {
-            object["status"] = status
+    /// An answer stream that ends with the given event.
+    static func openAI(answer: String = Self.answer, end: [String: Any]) -> Data {
+        var events: [[String: Any]] = [
+            ["type": "response.created", "response": ["id": "resp_test", "error": NSNull(), "incomplete_details": NSNull(), "usage": NSNull()]],
+            ["type": "response.output_item.added", "item": ["type": "reasoning", "summary": []]]
+        ]
+        for piece in StreamFixtures.pieces(of: answer) {
+            events.append(["type": "response.output_text.delta", "delta": piece])
         }
-        if let incompleteReason = incompleteReason {
-            object["incomplete_details"] = ["reason": incompleteReason]
-        }
-        return Self.json(object)
+        return StreamFixtures.events(events + [end])
     }
 
-    static func openAIMessage(_ content: [[String: Any]]) -> [String: Any] {
-        return ["type": "message", "role": "assistant", "content": content]
-    }
-
-    static var openAIReasoning: [String: Any] { return ["type": "reasoning", "summary": []] }
-    static var openAIText: [String: Any] { return ["type": "output_text", "text": Self.answer] }
-
-    static func mistral(finishReason: String?, content: Any? = Self.answer) -> Data {
-        var message: [String: Any] = ["role": "assistant"]
-        if let content = content {
-            message["content"] = content
-        }
-        var choice: [String: Any] = ["index": 0, "message": message]
-        if let finishReason = finishReason {
-            choice["finish_reason"] = finishReason
-        }
-        return Self.json(["id": "cmpl_test", "choices": [choice]])
-    }
-
-    /// Chunked content as reasoning models send it: thinking first, then the answer text.
-    static var mistralChunks: [[String: Any]] {
+    static var openAICompleted: [String: Any] {
         return [
-            ["type": "thinking", "thinking": [["type": "text", "text": "Reasoning."]]],
-            ["type": "text", "text": Self.answer]
+            "type": "response.completed",
+            "response": ["status": "completed", "usage": ["output_tokens": 90, "output_tokens_details": ["reasoning_tokens": 64]]]
         ]
     }
 

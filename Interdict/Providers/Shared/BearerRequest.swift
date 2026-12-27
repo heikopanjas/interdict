@@ -1,6 +1,6 @@
 import Foundation
 
-/// Requests to APIs that take the key as a bearer token, as OpenAI and Mistral do.
+/// Requests to APIs that take the key as a bearer token, as OpenAI does.
 internal enum BearerRequest {
     internal static func request(to endpoint: String, apiKey: String, timeout: TimeInterval) throws(LookupError) -> URLRequest {
         guard let url = URL(string: endpoint) else {
