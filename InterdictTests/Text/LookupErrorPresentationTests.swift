@@ -36,6 +36,6 @@ struct LookupErrorPresentationTests {
 
     @Test func messagesNameTheFailedProvider() {
         #expect(LookupErrorPresentation.message(for: .missingAPIKey, provider: .openAI) == "Add your OpenAI API key in Settings.")
-        #expect(LookupErrorPresentation.message(for: .modelNotSelected, provider: .mistral) == "Choose a Mistral model in Settings.")
+        #expect(LookupErrorPresentation.message(for: .modelNotSelected, provider: .openAI) == "Choose a model for OpenAI in Settings.")
     }
 }

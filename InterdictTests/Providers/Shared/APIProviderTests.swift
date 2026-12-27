@@ -31,8 +31,8 @@ struct APIProviderTests {
     }
 
     @Test func providerTakesItsAPIsID() {
-        let provider = self.provider(HTTPClientStub(replies: [.notHTTP]), api: MistralAPI(configuration: .standard))
-        #expect(provider.id == .mistral)
+        let provider = self.provider(HTTPClientStub(replies: [.notHTTP]), api: OpenAIAPI(configuration: .standard))
+        #expect(provider.id == .openAI)
         #expect(provider.defaultModel == "")
         #expect(self.provider(HTTPClientStub(replies: [.notHTTP])).defaultModel == "claude-haiku-5-5")
     }

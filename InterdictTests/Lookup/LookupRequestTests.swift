@@ -10,7 +10,7 @@ struct LookupRequestTests {
         preferences.translationLanguage = .german
         preferences.explanationLanguage = .english
         preferences.termModel = ModelChoice(provider: .openAI, model: "gpt-test")
-        preferences.passageModel = ModelChoice(provider: .mistral, model: "mistral-test")
+        preferences.passageModel = ModelChoice(provider: .claude, model: "claude-test")
         let input = try #require(LookupInput(text: "yield"))
 
         let request = LookupRequest.snapshot(of: input, preferences: preferences)
@@ -37,11 +37,11 @@ struct LookupRequestTests {
     @Test func passagesUseThePassageModel() throws {
         let preferences = Preferences(store: KeyValueStoreDouble())
         preferences.termModel = ModelChoice(provider: .openAI, model: "gpt-test")
-        preferences.passageModel = ModelChoice(provider: .mistral, model: "mistral-test")
+        preferences.passageModel = ModelChoice(provider: .claude, model: "claude-test")
         let input = try #require(LookupInput(text: "One line.\nAnother line."))
 
         let request = LookupRequest.snapshot(of: input, preferences: preferences)
 
-        #expect(request.model == ModelChoice(provider: .mistral, model: "mistral-test"))
+        #expect(request.model == ModelChoice(provider: .claude, model: "claude-test"))
     }
 }

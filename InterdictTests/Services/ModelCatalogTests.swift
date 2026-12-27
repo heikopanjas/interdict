@@ -20,8 +20,7 @@ struct ModelCatalogTests {
     @Test func loadKeepsModelsAndTellsWhichProvidersHaveKeys() async {
         let catalog = ModelCatalog(listings: [
             Self.claude([Self.haiku]),
-            ModelListingStub(id: .openAI, result: .failure(.missingAPIKey)),
-            ModelListingStub(id: .mistral, result: .failure(.networkUnavailable))
+            ModelListingStub(id: .openAI, result: .failure(.missingAPIKey))
         ])
         #expect(catalog.isLoaded == false)
         #expect(catalog.hasKey(.openAI) == true)
@@ -29,13 +28,21 @@ struct ModelCatalogTests {
         #expect(catalog.isLoaded == true)
         #expect(catalog.models(of: .claude) == [Self.haiku])
         #expect(catalog.models[.openAI] == [])
-        #expect(catalog.models(of: .mistral).isEmpty == true)
-        #expect(catalog.providersWithKeys == [.claude, .mistral])
+        #expect(catalog.providersWithKeys == [.claude])
         #expect(catalog.hasKey(.openAI) == false)
     }
 
+    @Test func unreachableProvidersStillCountAsHavingAKey() async {
+        let catalog = await Self.catalog([
+            Self.claude([Self.haiku]), ModelListingStub(id: .openAI, result: .failure(.networkUnavailable))
+        ])
+        #expect(catalog.models(of: .openAI).isEmpty == true)
+        #expect(catalog.providersWithKeys == [.claude, .openAI])
+        #expect(catalog.hasKey(.openAI) == true)
+    }
+
     @Test func unlistedProvidersHaveNoModels() {
-        #expect(ModelCatalog(listings: []).models(of: .mistral).isEmpty == true)
+        #expect(ModelCatalog(listings: []).models(of: .openAI).isEmpty == true)
     }
 
     @Test func preferredModelIsTheListedDefaultOrTheFirstModel() async {

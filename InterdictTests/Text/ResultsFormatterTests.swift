@@ -100,12 +100,12 @@ struct ResultsFormatterTests {
     @Test func reliabilityNamesTheScoreAndWhoEstimatedIt() {
         let percent = (0.85).formatted(.percent)
         #expect(ResultsFormatter.reliabilityText(85, provider: .openAI) == "Reliability \(percent), as estimated by OpenAI")
-        let section = LookupSection(provider: .mistral, state: .loaded(.senses([Self.finance], reliability: 30)))
+        let section = LookupSection(provider: .openAI, state: .loaded(.senses([Self.finance], reliability: 30)))
         let text = self.formatter.format(self.state([section]))
-        let line = ResultsFormatter.reliabilityText(30, provider: .mistral).uppercased(with: .current)
+        let line = ResultsFormatter.reliabilityText(30, provider: .openAI).uppercased(with: .current)
         #expect(text.string.hasSuffix(line + "\n") == true)
         #expect(line.hasPrefix("RELIABILITY ") == true)
-        #expect(line.hasSuffix(", AS ESTIMATED BY MISTRAL") == true)
+        #expect(line.hasSuffix(", AS ESTIMATED BY OPENAI") == true)
         let attributes = text.attributes(of: line)
         #expect((attributes?[.font] as? NSFont)?.pointSize == 10)
         #expect(attributes?[.foregroundColor] as? NSColor == .secondaryLabelColor)
@@ -150,9 +150,9 @@ struct ResultsFormatterTests {
     }
 
     @Test func failureShowsItsMessageAndAction() {
-        let text = self.formatter.format(self.state([LookupSection(provider: .mistral, state: .failed(.rejectedAPIKey))]))
-        #expect(text.string.contains(LookupErrorPresentation.message(for: .rejectedAPIKey, provider: .mistral)) == true)
-        #expect(text.string.contains("Mistral rejected the API key.") == true)
+        let text = self.formatter.format(self.state([LookupSection(provider: .openAI, state: .failed(.rejectedAPIKey))]))
+        #expect(text.string.contains(LookupErrorPresentation.message(for: .rejectedAPIKey, provider: .openAI)) == true)
+        #expect(text.string.contains("OpenAI rejected the API key.") == true)
         #expect(text.linkedActions == [.openSettings])
     }
 

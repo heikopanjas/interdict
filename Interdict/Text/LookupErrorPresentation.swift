@@ -36,7 +36,7 @@ internal enum LookupErrorPresentation {
             case .answerTooLong:
                 return String(localized: "The answer from \(name) was too long for one lookup. Try a shorter part of the text.")
             case .modelNotSelected:
-                return String(localized: "Choose a \(name) model in Settings.")
+                return String(localized: "Choose a model for \(name) in Settings.")
         }
     }
 

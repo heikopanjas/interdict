@@ -7,9 +7,6 @@ internal struct KeychainConfiguration: Equatable, Sendable {
     internal static let openAIAPIKey = KeychainConfiguration(
         service: "com.panjas.interdict", account: "openai-api-key", label: "Interdict OpenAI API Key",
         accessGroup: "8J2G689FCZ.com.panjas.interdict")
-    internal static let mistralAPIKey = KeychainConfiguration(
-        service: "com.panjas.interdict", account: "mistral-api-key", label: "Interdict Mistral API Key",
-        accessGroup: "8J2G689FCZ.com.panjas.interdict")
 
     internal let service: String
     internal let account: String

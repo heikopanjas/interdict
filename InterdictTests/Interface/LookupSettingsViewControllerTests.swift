@@ -14,8 +14,8 @@ struct LookupSettingsViewControllerTests {
         defaultModel: "claude-haiku-5-5")
     nonisolated static let openAI = ModelListingStub(
         id: .openAI, result: .success([ModelInfo(id: "gpt-a", name: "gpt-a"), ModelInfo(id: "gpt-b", name: "gpt-b")]))
-    nonisolated static let mistralWithoutKey = ModelListingStub(id: .mistral, result: .failure(.missingAPIKey))
-    nonisolated static let listings: [any ModelListing] = [Self.claude, Self.openAI, Self.mistralWithoutKey]
+    nonisolated static let openAIWithoutKey = ModelListingStub(id: .openAI, result: .failure(.missingAPIKey))
+    nonisolated static let listings: [any ModelListing] = [Self.claude, Self.openAI]
 
     func makeController(listings: [any ModelListing] = []) -> LookupSettingsViewController {
         let controller = LookupSettingsViewController(preferences: self.test.preferences, catalog: ModelCatalog(listings: listings))
@@ -46,8 +46,8 @@ struct LookupSettingsViewControllerTests {
     @Test func defaultsAreSelectedBeforeTheModelsLoad() {
         let controller = self.makeController()
         for picker in [controller.termPicker, controller.passagePicker] {
-            #expect(Self.titles(of: picker.providerPopUp) == ["Claude", "OpenAI", "Mistral"])
-            #expect(Self.enabledTitles(of: picker.providerPopUp) == ["Claude", "OpenAI", "Mistral"])
+            #expect(Self.titles(of: picker.providerPopUp) == ["Claude", "OpenAI"])
+            #expect(Self.enabledTitles(of: picker.providerPopUp) == ["Claude", "OpenAI"])
             #expect(picker.providerPopUp.titleOfSelectedItem == "Claude")
             #expect(picker.modelPopUp.titleOfSelectedItem == "claude-haiku-5-5")
         }
@@ -91,8 +91,7 @@ struct LookupSettingsViewControllerTests {
 
     @Test func onlyStoredKeyChoosesItsProvider() async {
         let controller = await self.loadedController(listings: [
-            ModelListingStub(id: .claude, result: .failure(.missingAPIKey), defaultModel: "claude-haiku-5-5"), Self.openAI,
-            Self.mistralWithoutKey
+            ModelListingStub(id: .claude, result: .failure(.missingAPIKey), defaultModel: "claude-haiku-5-5"), Self.openAI
         ])
         #expect(self.test.preferences.termModel == ModelChoice(provider: .openAI, model: "gpt-a"))
         #expect(self.test.preferences.passageModel == ModelChoice(provider: .openAI, model: "gpt-a"))
@@ -119,15 +118,15 @@ struct LookupSettingsViewControllerTests {
 
     @Test(arguments: [
         ([any ModelListing](), "Loading models…"),
-        ([Self.claude, Self.mistralWithoutKey], "Save an API key first"),
-        ([Self.claude, ModelListingStub(id: .mistral, result: .success([]))], "No suitable models")
+        ([Self.claude, Self.openAIWithoutKey], "Save an API key first"),
+        ([Self.claude, ModelListingStub(id: .openAI, result: .success([]))], "No suitable models")
     ])
     func emptyModelMenuSaysWhy(listings: [any ModelListing], placeholder: String) async {
-        self.test.preferences.termModel = ModelChoice(provider: .mistral, model: "")
+        self.test.preferences.termModel = ModelChoice(provider: .openAI, model: "")
         let controller = self.makeController(listings: listings)
         if listings.isEmpty == false {
             await controller.reloadModels().value
-            self.test.preferences.termModel = ModelChoice(provider: .mistral, model: "")
+            self.test.preferences.termModel = ModelChoice(provider: .openAI, model: "")
             controller.refresh()
         }
         #expect(Self.titles(of: controller.termPicker.modelPopUp) == [placeholder])

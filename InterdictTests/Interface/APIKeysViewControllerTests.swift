@@ -23,10 +23,10 @@ struct APIKeysViewControllerTests {
         #expect(controller.paneSymbolName == "key")
         self.test.storeKey("sk-test-wxyz")
         _ = controller.view
-        #expect(rows.map(\.statusLabel.stringValue) == Array(repeating: "Stored key: •••• wxyz", count: 3))
-        #expect(rows.map(\.keyField.placeholderString) == ["Claude API key", "OpenAI API key", "Mistral API key"])
+        #expect(rows.map(\.statusLabel.stringValue) == Array(repeating: "Stored key: •••• wxyz", count: 2))
+        #expect(rows.map(\.keyField.placeholderString) == ["Claude API key", "OpenAI API key"])
         let fields = controller.view.subviews(of: NSSecureTextField.self)
-        #expect(fields.count == 3)
+        #expect(fields.count == 2)
     }
 
     @Test func storedKeyShowsOnlyItsLastFourCharacters() {
@@ -73,7 +73,7 @@ struct APIKeysViewControllerTests {
     }
 
     @Test func otherProvidersAcceptAnyKeyShape() {
-        let row = self.makeRow(.mistral)
+        let row = self.makeRow(.openAI)
         row.keyField.stringValue = "sk-ant-oat01-token"
         row.saveKey(nil)
         #expect(self.test.keychainFake.addedItems.count == 1)

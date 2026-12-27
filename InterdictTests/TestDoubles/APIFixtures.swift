@@ -1,6 +1,6 @@
 import Foundation
 
-/// Hand-written OpenAI and Mistral responses in the documented shapes. None is captured from a real response.
+/// Hand-written OpenAI responses in the documented shape. None is captured from a real response.
 enum APIFixtures {
     static let answer = ClaudeFixtures.answer(senses: [ClaudeFixtures.finance])
 
@@ -21,26 +21,6 @@ enum APIFixtures {
 
     static var openAIReasoning: [String: Any] { return ["type": "reasoning", "summary": []] }
     static var openAIText: [String: Any] { return ["type": "output_text", "text": Self.answer] }
-
-    static func mistral(finishReason: String?, content: Any? = Self.answer) -> Data {
-        var message: [String: Any] = ["role": "assistant"]
-        if let content = content {
-            message["content"] = content
-        }
-        var choice: [String: Any] = ["index": 0, "message": message]
-        if let finishReason = finishReason {
-            choice["finish_reason"] = finishReason
-        }
-        return Self.json(["id": "cmpl_test", "choices": [choice]])
-    }
-
-    /// Chunked content as reasoning models send it: thinking first, then the answer text.
-    static var mistralChunks: [[String: Any]] {
-        return [
-            ["type": "thinking", "thinking": [["type": "text", "text": "Reasoning."]]],
-            ["type": "text", "text": Self.answer]
-        ]
-    }
 
     static func json(_ object: Any) -> Data {
         guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else {

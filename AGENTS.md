@@ -39,7 +39,7 @@ The full product requirements, acceptance cases, and implementation phases live 
 - **Build Tools:** Xcode and `xcodebuild`
 - **Package Manager:** Swift Package Manager, declared through XcodeGen
 - **Dependencies:** [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) by Sindre Sorhus, and [Sparkle](https://github.com/sparkle-project/Sparkle) 2.10.1 for automatic updates, both pinned with `exactVersion` in `project.yml`
-- **AI Providers:** Claude Messages API (initial model `claude-haiku-5-5`), OpenAI Responses API, Mistral chat completions. Users pick OpenAI and Mistral models from each provider's model list
+- **AI Providers:** Claude Messages API (initial model `claude-haiku-5-5`) and OpenAI Responses API. Users pick OpenAI models from its model list. Mistral was removed in 0.23.0 and will return through support for OpenAI-compatible APIs
 - **Testing Framework:** Swift Testing, in an XcodeGen unit-test bundle hosted by the app
 - **Formatting:** swift-format (`.swift-format`, 147-column lines, 4-space indent) and `.editorconfig`
 - **Version Control:** Git. Work happens on `develop` and `feature/**` branches. `main` receives releases only
@@ -182,7 +182,7 @@ The build and release setup follows the Token Torch project (`../token-torch`), 
 - Maintain conventional commit message standards
 - Keep change history transparent through commit messages
 - Store each provider's API key in the macOS Keychain only, never in `UserDefaults`, project files, or test fixtures
-- Interdict keeps its own key item in the data protection keychain (`kSecUseDataProtectionKeychain`): a generic password with service `com.panjas.interdict`, account `claude-api-key`, `openai-api-key`, or `mistral-api-key` with a matching label such as "Interdict Claude API Key", access group `8J2G689FCZ.com.panjas.interdict`, and `kSecAttrAccessibleWhenUnlocked`. Keep these values in `KeychainConfiguration`, one static value per provider
+- Interdict keeps its own key item in the data protection keychain (`kSecUseDataProtectionKeychain`): a generic password with service `com.panjas.interdict`, account `claude-api-key` or `openai-api-key` with a matching label such as "Interdict Claude API Key", access group `8J2G689FCZ.com.panjas.interdict`, and `kSecAttrAccessibleWhenUnlocked`. Keep these values in `KeychainConfiguration`, one static value per provider
 - The item is not synchronizable for now. Access follows the access group entitlement instead of the app's signature, so Debug and Release builds read the same item without a prompt
 - The Keychain adapter talks to `SecItem` through a protocol, so tests run against a substitute and never need a signed build or the real keychain
 - Never show or log more than the last four characters of the key. Reject Claude subscription tokens (`sk-ant-oat…`) before sending a request, because the Messages API refuses them

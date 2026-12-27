@@ -2,7 +2,7 @@
 
 ## Product goal
 
-Interdict is a native macOS app that translates and explains selected text when the user presses a global keyboard shortcut. It is designed for individual words, technical terms, idioms, and short phrases, and it also translates passages. Text with a line break or more than eight words counts as a passage: it gets a translation and a two-to-three-sentence summary. Shorter text counts as a term: it gets a translation and a definition, with up to three senses. Model lookups accept up to 12,000 characters. Longer text is not sent, and the window says so, as it does when the model's answer reaches the output limit. A compact lookup window shows the results. Claude, OpenAI, and Mistral answer through their APIs with the user's own keys. The user chooses one model for terms and one for passages. Each lookup is a single request to that model, so every translation stays grouped with its own definition or summary.
+Interdict is a native macOS app that translates and explains selected text when the user presses a global keyboard shortcut. It is designed for individual words, technical terms, idioms, and short phrases, and it also translates passages. Text with a line break or more than eight words counts as a passage: it gets a translation and a two-to-three-sentence summary. Shorter text counts as a term: it gets a translation and a definition, with up to three senses. Model lookups accept up to 12,000 characters. Longer text is not sent, and the window says so, as it does when the model's answer reaches the output limit. A compact lookup window shows the results. Claude and OpenAI answer through their APIs with the user's own keys. The user chooses one model for terms and one for passages. Each lookup is a single request to that model, so every translation stays grouped with its own definition or summary.
 
 ## Requirements and starting assumptions
 
@@ -15,7 +15,7 @@ Interdict is a native macOS app that translates and explains selected text when 
 | Required | One selectable model for terms (translation and definition) and one for passages (summary and translation). Every lookup is one request to the chosen model. |
 | Starting assumption | Swift 6, macOS 15 or later, and an AppKit lookup panel centered on the screen at half of its width and height. The first release is intended for personal use. |
 | Starting assumption | The languages are Chinese (Simplified), Chinese (Traditional), Dutch, English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Swedish, Turkish, and Ukrainian, identified by BCP 47 codes. The source language defaults to automatic. German is the initial choice for translation and explanation. |
-| Starting assumption | Claude Haiku 5.5 is the initial model for terms and passages. OpenAI and Mistral models are available once their keys are saved. |
+| Starting assumption | Claude Haiku 5.5 is the initial model for terms and passages. OpenAI models are available once its key is saved. |
 
 ## Lookup workflow
 
@@ -37,7 +37,7 @@ Opening Interdict explicitly from Finder, Spotlight, or the Dock opens or reveal
 | **Launch at Login** | Off by default. Reflect the actual login-item status reported by macOS. |
 | **Terms, Passages** | Each is chosen in two steps in the Lookup tab: a provider, then one of its models. Providers without a saved key are disabled. The model menu lists only models that suit Interdict's API calls (see the adapters). Choosing a provider selects its preferred model: its default when listed, otherwise the first listed model. With exactly one saved key, Interdict selects that key's provider for both. The term model translates and defines terms; the passage model summarizes and translates passages. Claude Haiku 5.5 is the initial choice for both. |
 | **Languages** | Choose Any Language (automatic detection) or one of the languages for the source. Choose the translation target and explanation language independently. The explanation language can also be Same as Translation, the default, which always uses the current translation target. |
-| **API Keys** | One row per provider (Claude, OpenAI, Mistral) in the API Keys tab: enter, replace, or remove the key. The row shows only the last four characters of a stored key. A saved or removed key reloads the model menus. |
+| **API Keys** | One row per provider (Claude, OpenAI) in the API Keys tab: enter, replace, or remove the key. The row shows only the last four characters of a stored key. A saved or removed key reloads the model menus. |
 | **Accessibility** | Display permission status and offer an action to open the macOS permission flow. |
 | **Read Selected Text** | Off by default. When on, the shortcut reads the selected text of the active app through Accessibility. When off, Interdict reads neither the selection nor presses ⌘C; only the Clipboard Fallback, if on, supplies text. The checkbox sits directly above Copy Selection Fallback, which applies only while reading is on. |
 | **Clipboard Fallback** | Off by default. Shown as "Look up the clipboard text when no selected text is available". When no selected text is available, because Read Selected Text is off or no selection was found, Interdict looks up the plain text on the clipboard. |
@@ -82,11 +82,11 @@ With context, the model should choose the sense that fits the sentence and expla
 - Use the user's existing Claude Console API key. To draw on the user's Ultra credits, the key belongs to the Console organization already linked to the subscription.
 - Show actionable errors for a missing or rejected key, a usage limit, a transient network failure, or an unusable response. Key errors link to Settings. **Try Again** reruns the visible input.
 
-### OpenAI and Mistral adapters
+### OpenAI adapter
 
-- OpenAI uses the Responses API, `POST https://api.openai.com/v1/responses`, with structured output through `text.format`. Mistral uses `POST https://api.mistral.ai/v1/chat/completions` with `response_format`. Both send the key as a bearer token and share Claude's prompt, lookup message, and answer schema.
-- The model menus come from `GET /v1/models` and show only suitable models. Claude: models whose `capabilities` report structured outputs and low effort. OpenAI: GPT-4o, GPT-4.1, GPT-5 and later, and the o-series, without o1-mini, o1-preview, the first GPT-4o snapshot, and audio, realtime, image, search, deep-research, computer-use, and pro variants; a dated snapshot is hidden when its alias is listed; newest first. Mistral: current chat models, without OCR, moderation, and classification models, one entry per alias group with the `-latest` alias preferred, by name.
-- Neither provider has an initial model. A lookup with no chosen model asks the user to choose one in Settings.
+- OpenAI uses the Responses API, `POST https://api.openai.com/v1/responses`, with structured output through `text.format`. It sends the key as a bearer token and shares Claude's prompt, lookup message, and answer schema.
+- The model menus come from `GET /v1/models` and show only suitable models. Claude: models whose `capabilities` report structured outputs and low effort. OpenAI: GPT-4o, GPT-4.1, GPT-5 and later, and the o-series, without o1-mini, o1-preview, the first GPT-4o snapshot, and audio, realtime, image, search, deep-research, computer-use, and pro variants; a dated snapshot is hidden when its alias is listed; newest first.
+- OpenAI has no initial model. A lookup with no chosen model asks the user to choose one in Settings.
 
 ### Concurrency and storage
 
@@ -125,7 +125,7 @@ xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform
 | Copy Selection Fallback on, text selected in a terminal that hides its selection | The selected text appears in the lookup window, and the clipboard holds its previous contents again. |
 | No selection, denied accessibility permission, or incompatible source app | Manual input opens with a relevant hint. No provider request starts until the user supplies text and submits it. |
 | Claude selected for both tasks | One HTTP request per lookup. `yield` shows up to three senses, each with its translation and explanation. |
-| OpenAI or Mistral model chosen for terms | One request to that model per term lookup. Each translation is grouped with its own definition. |
+| OpenAI model chosen for terms | One request to that model per term lookup. Each translation is grouped with its own definition. |
 | Provider fails or finds no match | The section shows the error or no-match state. The chosen models remain in effect. |
 | Two rapid lookups | A late result from the first lookup cannot overwrite the second. |
 | Change preferences and relaunch | Model and language settings persist. Each API key can be retrieved from the Keychain, replaced, and removed. |
@@ -134,7 +134,7 @@ xcodebuild -project Interdict.xcodeproj -scheme Interdict -destination 'platform
 
 ## Future additions
 
-DeepL as an additional translation provider, a structured local Wiktionary dictionary, optional automatic context capture, and a cache keyed by providers, languages, input, and sentence context.
+OpenAI-compatible APIs, which will bring back Mistral, DeepL as an additional translation provider, a structured local Wiktionary dictionary, optional automatic context capture, and a cache keyed by providers, languages, input, and sentence context.
 
 ## References
 
@@ -149,4 +149,3 @@ DeepL as an additional translation provider, a structured local Wiktionary dicti
 - [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview)
 - [Claude API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)
 - [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses)
-- [Mistral chat completions](https://docs.mistral.ai/api/)

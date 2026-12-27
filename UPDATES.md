@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-27 (v0.23.0, mistral removed)
+
+- mistral is no longer a provider: its adapter, key row, keychain configuration, and tests are gone, leaving claude and openai
+- rationale: support for openai-compatible apis comes later and will include mistral, so a separate adapter is not worth keeping
+- a stored mistral model choice falls back to claude haiku 5.5, like every choice of a removed provider
+- a stored mistral key stays in the keychain, unread; remove it in settings before updating to be rid of it
+- the message for a missing model choice now reads choose a model for openai in settings, because the old wording needed a different article for openai
+- version bump: 0.22.3 to 0.23.0 (MINOR - removed provider, as for the dictionary in 0.13.0)
+
 ### 2026-12-27 (v0.22.3, capitalized docs and scripts folders)
 
 - docs/ became Docs/ and scripts/ became Scripts/, renamed with git mv through a temporary name, because the file system ignores case

@@ -44,14 +44,11 @@ internal struct AppEnvironment {
         let application = NSApplication.shared
         let apiKeys: [ProviderID: KeychainStore] = [
             .claude: KeychainStore(api: .live, configuration: .claudeAPIKey),
-            .openAI: KeychainStore(api: .live, configuration: .openAIAPIKey),
-            .mistral: KeychainStore(api: .live, configuration: .mistralAPIKey)
+            .openAI: KeychainStore(api: .live, configuration: .openAIAPIKey)
         ]
         // An ephemeral session keeps no cache, cookies, or credentials on disk, so responses never persist.
         let http = URLSession(configuration: .ephemeral)
-        let apis: [any ModelAPI] = [
-            ClaudeAPI(configuration: .standard), OpenAIAPI(configuration: .standard), MistralAPI(configuration: .standard)
-        ]
+        let apis: [any ModelAPI] = [ClaudeAPI(configuration: .standard), OpenAIAPI(configuration: .standard)]
         var modelProviders: [APIProvider] = []
         for api in apis {
             if let keychain = apiKeys[api.providerID] {

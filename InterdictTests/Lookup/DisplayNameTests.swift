@@ -28,6 +28,6 @@ struct DisplayNameTests {
     }
 
     @Test func providersHaveNames() {
-        #expect(ProviderID.allCases.map(\.displayName) == ["Claude", "OpenAI", "Mistral"])
+        #expect(ProviderID.allCases.map(\.displayName) == ["Claude", "OpenAI"])
     }
 }

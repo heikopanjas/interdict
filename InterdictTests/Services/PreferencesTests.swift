@@ -25,7 +25,7 @@ struct PreferencesTests {
         let preferences = Preferences(store: store)
         preferences.showsDockIcon = false
         preferences.termModel = ModelChoice(provider: .openAI, model: "gpt-test")
-        preferences.passageModel = ModelChoice(provider: .mistral, model: "mistral:test")
+        preferences.passageModel = ModelChoice(provider: .claude, model: "claude-test")
         preferences.sourceLanguage = .german
         preferences.translationLanguage = .english
         preferences.explanationLanguage = .english
@@ -37,7 +37,7 @@ struct PreferencesTests {
 
         #expect(preferences.showsDockIcon == false)
         #expect(preferences.termModel == ModelChoice(provider: .openAI, model: "gpt-test"))
-        #expect(preferences.passageModel == ModelChoice(provider: .mistral, model: "mistral:test"))
+        #expect(preferences.passageModel == ModelChoice(provider: .claude, model: "claude-test"))
         #expect(preferences.sourceLanguage == .german)
         #expect(preferences.translationLanguage == .english)
         #expect(preferences.explanationLanguage == .english)
@@ -67,8 +67,9 @@ struct PreferencesTests {
         #expect(preferences.explanationLanguage == .sameAsTranslation)
     }
 
-    @Test func storedDictionaryChoiceFallsBackToTheStandardModel() {
-        let store = KeyValueStoreDouble(values: [Preferences.Key.termModel.rawValue: "macos-dictionary:"])
+    @Test(arguments: ["macos-dictionary:", "mistral:mistral-small-latest"])
+    func choicesOfRemovedProvidersFallBackToTheStandardModel(storageValue: String) {
+        let store = KeyValueStoreDouble(values: [Preferences.Key.termModel.rawValue: storageValue])
         #expect(Preferences(store: store).termModel == .standard)
     }
 
