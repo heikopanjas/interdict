@@ -1,5 +1,5 @@
 #!/bin/bash
-# Times real lookups with the app's own requests, and compares Claude with and without thinking, and OpenAI at the efforts low and none.
+# Times real lookups with the app's own requests, and compares Claude with and without thinking, and OpenAI with medium effort.
 # It sends billed requests, so run it by hand only.
 # Usage: Scripts/measure-lookups.sh [rounds, 5 by default]
 # Keys come from ANTHROPIC_API_KEY and OPENAI_API_KEY. Without either, the script asks for the Claude key without showing it.

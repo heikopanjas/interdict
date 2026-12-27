@@ -32,11 +32,16 @@ struct Variant: Sendable {
     let apiKey: String
     let addedMembers: String
 
-    /// The app's own request. Added members go in front, so the rest of the body stays byte for byte what the app sends.
+    /// The app's own request. Added members go in front, so the rest of the body stays byte for byte what the app sends. An added
+    /// effort takes the place of the app's.
     func request(for query: ProviderQuery) throws(LookupError) -> URLRequest {
         var request = try self.api.lookupRequest(for: query, model: self.model, apiKey: self.apiKey)
         if self.addedMembers.isEmpty == false {
-            request.httpBody = Data("{\(self.addedMembers),".utf8) + (request.httpBody ?? Data()).dropFirst()
+            var body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            if self.addedMembers.hasPrefix(#""reasoning":"#) == true {
+                body = body.replacingOccurrences(of: #""reasoning":{"effort":"\#(OpenAIConfiguration.standard.effort)"},"#, with: "")
+            }
+            request.httpBody = Data("{\(self.addedMembers),\(body.dropFirst())".utf8)
         }
         return request
     }
@@ -101,13 +106,8 @@ struct MeasureLookups {
         if let key = environment["OPENAI_API_KEY"], key.isEmpty == false, let model = environment["OPENAI_MODEL"], model.isEmpty == false {
             let api = OpenAIAPI(configuration: .standard)
             variants.append(Variant(name: "\(model), as in the app", api: api, model: model, apiKey: key, addedMembers: ""))
-            // Some models reject "none". Their lookups then count as failed.
-            for effort in ["low", "none"] {
-                variants.append(
-                    Variant(
-                        name: "\(model), effort \(effort)", api: api, model: model, apiKey: key,
-                        addedMembers: "\"reasoning\":{\"effort\":\"\(effort)\"}"))
-            }
+            variants.append(
+                Variant(name: "\(model), medium effort", api: api, model: model, apiKey: key, addedMembers: #""reasoning":{"effort":"medium"}"#))
         }
         return variants
     }

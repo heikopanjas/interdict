@@ -30,7 +30,7 @@ internal struct OpenAIAPI: ModelAPI {
     }
 
     internal func lookupRequest(for query: ProviderQuery, model: String, apiKey: String) throws(LookupError) -> URLRequest {
-        let body = JSONValue.object([
+        var body: [String: JSONValue] = [
             "model": .string(model),
             "instructions": .string(LookupPrompt.system),
             "input": .string(try LookupMessage.content(for: query)),
@@ -41,8 +41,11 @@ internal struct OpenAIAPI: ModelAPI {
                 ])
             ]),
             "max_output_tokens": .integer(self.configuration.maxOutputTokens)
-        ])
-        return try BearerRequest.post(to: self.configuration.endpoint, apiKey: apiKey, timeout: self.configuration.timeout, body: body)
+        ]
+        if Self.reasonsByDefault(model) == true {
+            body["reasoning"] = .object(["effort": .string(self.configuration.effort)])
+        }
+        return try BearerRequest.post(to: self.configuration.endpoint, apiKey: apiKey, timeout: self.configuration.timeout, body: .object(body))
     }
 
     internal func outcome(from data: Data, query: ProviderQuery) throws(LookupError) -> ProviderOutcome {
@@ -106,6 +109,18 @@ internal struct OpenAIAPI: ModelAPI {
             return false
         }
         return Self.excludedModelWords.contains { id.contains($0) } == false
+    }
+
+    /// Models known to reason at medium effort unless the request says otherwise: o1, o3, o4, GPT-5 with its mini and nano models,
+    /// GPT-5.5, GPT-5.6, and GPT-6. The rest get no reasoning settings: GPT-4 models reject them, GPT-5.1 to 5.4 do not reason on
+    /// their own, so asking for low effort would slow them down, and an unknown model might reject the effort.
+    internal static func reasonsByDefault(_ id: String) -> Bool {
+        if id.contains("chat") == true {
+            return false
+        }
+        let families = "^(o[134]|gpt-5\\.[56]|gpt-6)(?![0-9])"
+        let firstGPT5 = "^gpt-5(-mini|-nano)?(-[0-9]{4}-[0-9]{2}-[0-9]{2})?$"
+        return id.range(of: "\(families)|\(firstGPT5)", options: .regularExpression) != nil
     }
 
     /// A dated snapshot, such as "gpt-4.1-2025-04-14", whose alias "gpt-4.1" is also listed.

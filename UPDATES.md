@@ -4,6 +4,16 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-27 (v0.23.2, low effort for openai)
+
+- openai models that reason at medium effort on their own are asked for low effort: o1, o3, o4, gpt-5 with mini and nano, gpt-5.5, gpt-5.6, and gpt-6
+- rationale: measured medians with gpt-6.1-terra fell from 4.0 to 2.9 seconds for yield and from 5.3 to 4.8 seconds for a 471-character passage; gpt-6-luna gained up to 0.3 seconds on terms and nothing on the passage; the printed answers showed no clear loss
+- turning reasoning off with none brought nothing clear beyond low on terra, and several gpt-6 models reject it, so it is not used
+- gpt-5.1 to 5.4 do not reason by default and stay as they are; unknown models such as a future gpt-7 get no setting, since one that rejects it would fail every lookup
+- claude without thinking was measured as well and gained nothing: haiku 5.5 at low effort used a median of zero thinking tokens
+- the measuring script now compares openai as in the app, which means low effort, with medium effort
+- version bump: 0.23.1 to 0.23.2 (PATCH - performance improvement)
+
 ### 2026-12-27 (v0.23.1, lookup timing)
 
 - the log records each lookup request's model, text kind, character count, and duration, the output and thinking tokens of claude and openai, and how long capturing the selection took

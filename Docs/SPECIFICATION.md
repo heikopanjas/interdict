@@ -86,6 +86,7 @@ With context, the model should choose the sense that fits the sentence and expla
 
 - OpenAI uses the Responses API, `POST https://api.openai.com/v1/responses`, with structured output through `text.format`. It sends the key as a bearer token and shares Claude's prompt, lookup message, and answer schema.
 - The model menus come from `GET /v1/models` and show only suitable models. Claude: models whose `capabilities` report structured outputs and low effort. OpenAI: GPT-4o, GPT-4.1, GPT-5 and later, and the o-series, without o1-mini, o1-preview, the first GPT-4o snapshot, and audio, realtime, image, search, deep-research, computer-use, and pro variants; a dated snapshot is hidden when its alias is listed; newest first.
+- OpenAI models that reason at medium effort by default (o1, o3, o4, GPT-5 with mini and nano, GPT-5.5, GPT-5.6, and GPT-6) are asked for low effort, because lookups should be quick. Other OpenAI models get no reasoning setting.
 - OpenAI has no initial model. A lookup with no chosen model asks the user to choose one in Settings.
 
 ### Concurrency and storage
